@@ -80,7 +80,7 @@
 
 ### 隐私与权限说明
 
-- **本地存储**：所有输入链接、草稿、IndexNow 密钥及批次结果仅保存于浏览器本地（`chrome.storage.local`），不上传至任何第三方服务器。
+- **本地存储**：所有输入链接、草稿、IndexNow 密钥及批次结果仅保存于浏览器本地（`chrome.storage.local`），不上传至任何第三方服务器（详见 [隐私政策](PRIVACY.md)）。
 - **极简权限**：
   - `activeTab` & `scripting`：仅用于在你点击扩展图标后读取当前受支持的站长页面信息并执行提交/读取操作。
   - `storage`：用于本地保存草稿与任务状态，实现断点继续。
@@ -182,7 +182,7 @@ Outputs into `dist/`:
 
 ### Privacy
 
-No developer backend, no analytics, and no tracking. All URL lists, drafts, keys, and job histories stay strictly local inside `chrome.storage.local`. Network calls only occur directly to `https://api.indexnow.org/indexnow` when you submit an IndexNow batch, or inside your own authenticated Google / Bing browser tabs. The `power` permission is only used locally while you enable the optional keep-awake toggle during a running batch.
+No developer backend, no analytics, and no tracking. All URL lists, drafts, keys, and job histories stay strictly local inside `chrome.storage.local`. Network calls only occur directly to `https://api.indexnow.org/indexnow` when you submit an IndexNow batch, or inside your own authenticated Google / Bing browser tabs. The `power` permission is only used locally while you enable the optional keep-awake toggle during a running batch. See [PRIVACY.md](PRIVACY.md) for the full Privacy Policy.
 
 ## License
 
