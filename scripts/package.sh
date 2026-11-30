@@ -18,7 +18,7 @@ import sys
 import zipfile
 
 root_dir, unpacked_zip, cws_zip = sys.argv[1:4]
-exclude_dirs = {".git", "dist", "scripts", "node_modules"}
+exclude_dirs = {".git", "dist", "scripts", "docs", "node_modules"}
 exclude_files = {".gitignore", ".DS_Store", "Thumbs.db", "LICENSE", "CHROMEWEBSTORE.md"}
 exclude_exts = (".pem", ".crx", ".zip", ".log")
 
