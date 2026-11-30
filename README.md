@@ -53,7 +53,7 @@
 - **提交前核对预览**：展示有效条数、目标站点、操作类型与预计速度档位，确认后才开始执行。
 - **草稿自动保存**：输入列表、操作选项及 IndexNow 密钥设置会保存在浏览器本地，关闭弹窗或刷新页面后可自动恢复。
 - **多语言启动拦截**：启动前自动校验页面语言，非简体中文或英文后台会弹窗提醒切换，防止因页面文案不匹配而误操作。
-- **三档提交速度与随时控制**：支持 **安全**（3.5 秒 / 100 条）、**标准**（1.6 秒 / 1,000 条）、**快速**（0.65 秒 / 10,000 条），可随时暂停、继续、停止或「转到任务标签页」查看；扩展图标实时显示百分比进度或状态。
+- **三档提交速度与随时控制**：支持 **安全**（相邻请求间隔 3.5 秒，IndexNow 单批上限 100 条）、**标准**（间隔 1.6 秒，IndexNow 单批上限 1,000 条）、**快速**（间隔 0.65 秒，IndexNow 单批上限 10,000 条）——其中 Google 与 Bing 每次固定提交 1 条网址，速度决定每条之间的等待间隔；可随时暂停、继续、停止或「转到任务标签页」查看，扩展图标实时显示百分比进度或状态。
 - **结果筛选与导出**：支持按状态筛选与关键词搜索（展示最近 100 条匹配记录），支持手动导出或勾选「批次完成时自动下载 CSV」生成完整报告（内置表格公式注入转义保护）。
 
 ---
@@ -114,7 +114,7 @@ Managing hundreds or thousands of outdated URLs, spam query parameters (such as 
   - Paste links or import **CSV / TXT** files; automatic deduplication, property-ownership checks (`sc-domain:` and URL prefixes), and one-click invalid-row exclusion.
   - Persistent local drafts restore your input, preview, and IndexNow settings if the popup closes.
   - Pre-start language guard checks that Google/Bing tabs are in English or Simplified Chinese before running.
-  - **Safe** (3.5s / 100), **Standard** (1.6s / 1,000), and **Fast** (0.65s / 10,000) pacing with Pause, Resume, Stop, live badge progress, searchable results, and manual or automatic CSV export.
+  - **Safe** (3.5s delay between requests; up to 100 URLs per IndexNow batch), **Standard** (1.6s delay; up to 1,000 per IndexNow batch), and **Fast** (0.65s delay; up to 10,000 per IndexNow batch) pacing — Google and Bing process 1 URL per request with the configured interval — plus Pause, Resume, Stop, live badge progress, searchable results, and manual or automatic CSV export.
 
 ---
 
