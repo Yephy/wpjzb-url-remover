@@ -1,18 +1,33 @@
+import { badgeLabels, locale, t } from './i18n.js';
 import { pushIndexNow } from './indexnow.js';
 import { batching, isGoogleInspectUrl, platformFor, prepareIndexNow, prepareQueue, sameContext } from './queue.js';
 import { reportCsv, reportFilename } from './report.js';
 
 const store = chrome.storage.local;
 const readJob = async () => (await store.get('job')).job;
+
+function syncKeepAwake(job) {
+  if (!chrome.power) return;
+  try {
+    if (job?.status === 'running' && job.keepAwake) {
+      chrome.power.requestKeepAwake('display');
+    } else {
+      chrome.power.releaseKeepAwake();
+    }
+  } catch {}
+}
+
 async function saveJob(job) {
   await store.set({ job });
+  syncKeepAwake(job);
   if (chrome.action) {
     const badge = job.status === 'running' ? String(Math.round(job.nextIndex / job.urls.length * 100)) :
-      { paused: '暂停', blocked: '!', stopped: '停止', done: '完成' }[job.status];
+      badgeLabels[job.status];
     await chrome.action.setBadgeText({ text: badge || '' }).catch(() => {});
     await chrome.action.setBadgeBackgroundColor({ color: job.status === 'blocked' ? '#c2410c' : '#0284c7' }).catch(() => {});
   }
 }
+
 let pending = Promise.resolve();
 let runner;
 
@@ -29,18 +44,26 @@ async function execute(tabId, command, expected, item) {
   }
   const [execution] = await chrome.scripting.executeScript({
     target: { tabId },
-    args: [command, expected ?? null, item ?? null],
-    func: async (operation, expectedContext, input) => {
+    args: [command, expected ?? null, item ?? null, locale],
+    func: async (operation, expectedContext, input, uiLang) => {
+      globalThis.__wpjzbLang = uiLang;
+      const zh = uiLang === 'zh';
       const adapter = globalThis.webmasterRemovalAdapter;
       try {
         const context = adapter.getContext();
         if (operation === 'context') return { context };
         if (context.platform !== expectedContext.platform || context.property !== expectedContext.property ||
             context.page !== expectedContext.page) {
-          return { status: 'blocked', message: '当前站点资源或工具页面已切换。' };
+          return {
+            status: 'blocked',
+            message: zh ? '当前站点资源或工具页面已切换。' : 'The selected site property or console page changed.',
+          };
         }
       } catch (error) {
-        return { status: 'blocked', message: error.message || '无法识别当前站长后台。' };
+        return {
+          status: 'blocked',
+          message: error.message || (zh ? '无法识别当前站长后台。' : 'Could not recognize the current webmaster console page.'),
+        };
       }
       if (operation === 'reconcile') return adapter.reconcile ? adapter.reconcile(input) : [];
       return adapter.submit(input);
@@ -50,21 +73,21 @@ async function execute(tabId, command, expected, item) {
 }
 
 async function identifyTab(tabId, expectedPlatform, action) {
-  if (!Number.isInteger(tabId)) throw new Error('请从站长后台标签页打开扩展。');
+  if (!Number.isInteger(tabId)) throw new Error(t('请从站长后台标签页打开扩展。', 'Open the extension from a webmaster console tab.'));
   const tab = await chrome.tabs.get(tabId);
-  if (!tab.active) throw new Error('请切换到相应的站长后台标签页。');
+  if (!tab.active) throw new Error(t('请切换到相应的站长后台标签页。', 'Switch to the target webmaster console tab.'));
   const platform = platformFor(tab.url);
-  if (expectedPlatform && expectedPlatform !== platform) throw new Error('当前标签页与所选平台不一致。');
+  if (expectedPlatform && expectedPlatform !== platform) throw new Error(t('当前标签页与所选平台不一致。', 'Current tab does not match the selected platform.'));
   const onInspectPage = platform === 'google' && isGoogleInspectUrl(tab.url);
   if (onInspectPage && ['remove', 'cache'].includes(action)) {
-    throw new Error('请在 Google 的「移除」页面提交移除或清除摘要请求。');
+    throw new Error(t('请在 Google 的「移除」页面提交移除或清除摘要请求。', 'Open Google Search Console Removals to submit URL removal or snippet-clear requests.'));
   }
   const inspect = ['inspect', 'index'].includes(action) || onInspectPage;
   const file = platform === 'google' && inspect ? 'inspection' : platform;
   await chrome.scripting.executeScript({ target: { tabId }, files: [`${file}.js`] });
   const result = await execute(tabId, 'context');
   if (result?.context?.platform !== platform || !result.context.property) {
-    throw new Error(result?.message || '无法读取当前选中的站点资源。');
+    throw new Error(result?.message || t('无法读取当前选中的站点资源。', 'Could not read the currently selected site property.'));
   }
   return result.context;
 }
@@ -76,17 +99,20 @@ function record(job, url, status, message) {
 
 async function recoverJob() {
   const job = await readJob();
-  if (!job || runner || (job.status !== 'running' && !job.inFlight)) return job;
+  if (!job || runner || (job.status !== 'running' && !job.inFlight)) {
+    if (!runner) syncKeepAwake(job);
+    return job;
+  }
   job.status = 'blocked';
   if (job.inFlight) {
-    job.note = '浏览器中断了一条进行中的请求。请到平台核对该 URL 的记录。';
+    job.note = t('浏览器中断了一条进行中的请求。请到平台核对该 URL 的记录。', 'The browser interrupted an in-flight request. Check that URL on the platform.');
     for (const url of job.urls.slice(job.nextIndex, job.nextIndex + job.inFlightCount)) {
       record(job, url, 'uncertain', job.note);
     }
     delete job.inFlight;
     delete job.inFlightCount;
   } else {
-    job.note = '浏览器中断了队列，请重新打开同一站点的工具页继续。';
+    job.note = t('浏览器中断了队列，请重新打开同一站点的工具页继续。', 'The browser interrupted the queue. Re-open the same console page to resume.');
   }
   await saveJob(job);
   return job;
@@ -114,16 +140,22 @@ async function run() {
         ? await pushIndexNow(job.context.property, job.indexNow, urls)
         : await execute(job.tabId, 'submit', job.context, { url: urls[0], scope: job.scope, action: job.action, ...(receiptKey && { receiptKey }) });
       if (!['submitted', 'inspected', 'duplicate', 'rejected', 'blocked', 'uncertain'].includes(result?.status)) {
-        throw new Error('站长后台未返回可确认的结果。');
+        throw new Error(t('站长后台未返回可确认的结果。', 'The console did not return a verifiable outcome.'));
       }
     } catch (error) {
       const receipt = receiptKey && (await store.get(receiptKey))[receiptKey];
       if (receipt?.status === 'duplicate' && receipt.url === urls[0] && receipt.scope === job.scope &&
           receipt.action === job.action && receipt.property === job.context.property) {
-        result = { status: 'duplicate', message: 'Google 确认该网址已有一项有效请求。' };
+        result = {
+          status: 'duplicate',
+          message: t('Google 确认该网址已有一项有效请求。', 'Google confirmed an active request already exists for this URL.'),
+        };
       } else {
-        const detail = typeof error?.message === 'string' ? error.message.slice(0, 200) : '未知错误';
-        result = { status: 'uncertain', message: `执行结果未能返回（${detail}）。请核对该 URL 的请求记录。` };
+        const detail = typeof error?.message === 'string' ? error.message.slice(0, 200) : t('未知错误', 'Unknown error');
+        result = {
+          status: 'uncertain',
+          message: t(`执行结果未能返回（${detail}）。请核对该 URL 的请求记录。`, `No result returned (${detail}). Check this URL on the platform.`),
+        };
       }
     }
     if (receiptKey) await store.remove(receiptKey);
@@ -140,15 +172,16 @@ async function run() {
         current.status = 'blocked';
         current.note = result.message;
         if (Number.isFinite(result.retryAt) && result.retryAt > Date.now()) {
-          current.note += ` 建议在 ${new Date(result.retryAt).toLocaleString('zh-CN')} 后继续。`;
+          const when = new Date(result.retryAt).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US');
+          current.note += t(` 建议在 ${when} 后继续。`, ` Recommended to resume after ${when}.`);
         }
       } else if (current.status !== 'stopped' && current.nextIndex === current.urls.length) {
         current.status = 'done';
         delete current.note;
         delete current.indexNow;
       }
-      if (current.status === 'stopped') current.note = '已停止，处理记录已保留。';
-      if (current.status === 'paused') current.note = '已暂停。';
+      if (current.status === 'stopped') current.note = t('已停止，处理记录已保留。', 'Stopped. Processed records are kept.');
+      if (current.status === 'paused') current.note = t('已暂停。', 'Paused.');
       await saveJob(current);
       if (current.status === 'done') await exportCompleted(current);
       return current.status === 'running';
@@ -166,7 +199,7 @@ async function exportCompleted(job) {
       filename: reportFilename(job), saveAs: false,
     });
   } catch {
-    job.note = '自动下载报告失败，可在扩展中手动导出 CSV。';
+    job.note = t('自动下载报告失败，可在扩展中手动导出 CSV。', 'Auto-download failed. You can still export CSV manually.');
   }
   await saveJob(job);
 }
@@ -174,7 +207,7 @@ async function exportCompleted(job) {
 function startRunner() {
   if (!runner) {
     const heartbeat = setInterval(() => store.get('job').catch(() => {}), 20000);
-    runner = run().catch((error) => console.error('队列中断', error)).finally(() => {
+    runner = run().catch((error) => console.error('Queue error', error)).finally(() => {
       clearInterval(heartbeat);
       runner = null;
     });
@@ -196,7 +229,7 @@ async function reconcileResults(job) {
   for (const result of job.results) {
     if (result.status === 'uncertain' && confirmed.includes(result.url)) {
       result.status = 'submitted';
-      result.message = '已核对站长后台中的对应申请记录。';
+      result.message = t('已核对站长后台中的对应申请记录。', 'Verified against the webmaster console history.');
     }
   }
 }
@@ -211,44 +244,62 @@ async function handle(message) {
       ? prepareIndexNow(message)
       : { preview: prepareQueue({ ...message, context: await identifyTab(tabId, platform, message.action) }) };
     preview.autoExport = message.autoExport === true;
+    preview.keepAwake = message.keepAwake === true;
     if (type === 'prepare') return { preview };
-    if (job && (!['done', 'stopped'].includes(job.status) || job.inFlight)) throw new Error('请先完成或清除现有队列。');
+    if (job && (!['done', 'stopped'].includes(job.status) || job.inFlight)) {
+      throw new Error(t('请先完成或清除现有队列。', 'Finish or discard the current queue first.'));
+    }
     const { context, urls, scope, action, speed } = preview;
     if (!sameContext(context, message.expectedContext) || preview.rejected.length || !preview.urls.length) {
-      throw new Error('预览数据或所选站点已变化，请重新确认。');
+      throw new Error(t('预览数据或所选站点已变化，请重新确认。', 'Preview data or selected property changed. Re-preview before starting.'));
     }
-    await saveJob({ id: crypto.randomUUID(), tabId: indexNow ? null : tabId, status: 'running',
-      context, urls, scope, action, speed, autoExport: preview.autoExport, nextIndex: 0, results: [], ...(indexNow && { indexNow }) });
+    await saveJob({
+      id: crypto.randomUUID(), tabId: indexNow ? null : tabId, status: 'running',
+      context, urls, scope, action, speed, autoExport: preview.autoExport, keepAwake: preview.keepAwake,
+      nextIndex: 0, results: [], ...(indexNow && { indexNow }),
+    });
     startRunner();
     return {};
   }
 
-  if (!job) throw new Error('当前没有任务。');
+  if (!job) throw new Error(t('当前没有任务。', 'No active batch.'));
   if (type === 'focus' && Number.isInteger(job.tabId)) {
     const target = await chrome.tabs.update(job.tabId, { active: true });
     await chrome.windows.update(target.windowId, { focused: true });
     return {};
   }
+  if (type === 'keepAwake' && job.tabId === tabId && !['done', 'stopped'].includes(job.status)) {
+    job.keepAwake = message.keepAwake === true;
+    await saveJob(job);
+    return {};
+  }
   if (type === 'stop' && job.tabId === tabId && !['done', 'stopped'].includes(job.status)) {
     job.status = 'stopped';
-    job.note = job.inFlight ? '当前请求结束后停止。' : '已停止，处理记录已保留。';
+    job.note = job.inFlight
+      ? t('当前请求结束后停止。', 'Stopping after the current request.')
+      : t('已停止，处理记录已保留。', 'Stopped. Processed records are kept.');
     await saveJob(job);
     return {};
   }
   if (type === 'pause' && job.tabId === tabId && job.status === 'running') {
     job.status = 'paused';
-    job.note = job.inFlight ? '当前请求结束后暂停。' : '已暂停。';
+    job.note = job.inFlight
+      ? t('当前请求结束后暂停。', 'Pausing after the current request.')
+      : t('已暂停。', 'Paused.');
     await saveJob(job);
     return {};
   }
   if (type === 'discard' && job.tabId === tabId && job.status !== 'running' && !job.inFlight) {
     await store.remove('job');
+    syncKeepAwake(null);
     if (chrome.action) await chrome.action.setBadgeText({ text: '' });
     return {};
   }
   if (type === 'resume' && ['paused', 'blocked'].includes(job.status) && !job.inFlight) {
     if (!job.indexNow) {
-      if (!sameContext(await identifyTab(tabId, job.context.platform, job.action), job.context)) throw new Error('请在原站点资源的工具页继续。');
+      if (!sameContext(await identifyTab(tabId, job.context.platform, job.action), job.context)) {
+        throw new Error(t('请在原站点资源的工具页继续。', 'Resume on the same property console page.'));
+      }
       job.tabId = tabId;
       await reconcileResults(job);
     }
@@ -260,14 +311,18 @@ async function handle(message) {
     if (job.status === 'running') startRunner();
     return {};
   }
-  throw new Error('任务状态已变化，请重新查看。');
+  throw new Error(t('任务状态已变化，请重新查看。', 'Batch status changed. Refresh to check.'));
 }
+
+chrome.runtime.onStartup?.addListener(() => {
+  serialized(() => recoverJob()).catch(() => {});
+});
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (!message || sender.url !== chrome.runtime.getURL('popup.html')) return false;
   serialized(() => handle(message)).then(
     (data) => reply({ ok: true, ...data }),
-    (error) => reply({ ok: false, error: error.message || '操作失败。' }),
+    (error) => reply({ ok: false, error: error.message || t('操作失败。', 'Action failed.') }),
   );
   return true;
 });

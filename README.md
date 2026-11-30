@@ -21,7 +21,8 @@
 **WPJZB URL Remover** 提供同等完整的批量自动化能力，同时坚持：
 - **完全开源（MIT 协议）**：代码透明可审计，支持自行打包或二次开发。
 - **永久免费、无每日限额**：扩展本身不设任何条数限制、付费墙或账号登录（仅受搜索引擎官方平台自身的每日配额限制）。
-- **原生支持简体中文与英文后台**：不仅支持英文版 Google / Bing 站长后台，也完整适配简体中文版后台，同时兼容 Google 多账号路径（`/u/0/`、`/u/1/` 等）。
+- **原生支持简体中文与英文界面及后台**：自动检测系统/浏览器语言——简体中文环境默认展示简体中文窗口，非简中环境（如英文、繁体中文及其他语言）默认展示英文窗口；同时适配简体中文版与英文版 Google / Bing 站长后台及 Google 多账号路径（`/u/0/`、`/u/1/` 等）。
+- **可选防休眠与防黑屏**：处理大批量链接时，可勾选「提交时禁止电脑休眠和黑屏」（基于 `chrome.power` 的 `display` 级别保持唤醒），任务暂停、阻塞、完成或停止后自动释放。
 - **本地运行、零数据收集**：无自建后台服务器、无统计埋点，草稿与提交记录仅存储在本地浏览器中。
 
 ---
@@ -84,7 +85,21 @@
   - `activeTab` & `scripting`：仅用于在你点击扩展图标后读取当前受支持的站长页面信息并执行提交/读取操作。
   - `storage`：用于本地保存草稿与任务状态，实现断点继续。
   - `downloads`：仅在你勾选「批次完成时自动下载 CSV」时用于保存报告文件。
+  - `power`：仅在你勾选「提交时禁止电脑休眠和黑屏」且任务正在运行时申请系统/屏幕常亮保护，避免电脑休眠或黑屏导致提交中断。
   - 主机权限仅限 `https://search.google.com/*` 与 `https://api.indexnow.org/*`。
+
+---
+
+### 版本更新日志
+
+#### v0.4.0（2026-11-30）
+- **新增系统语言自动识别与双语工具界面**：启动弹窗与后台提示自动检测系统/浏览器语言——简体中文（`zh` / `zh-CN` / `zh-SG` / `zh-Hans`）用户默认显示简体中文界面，其余非简中用户（包含英文、繁体中文等）默认显示英文界面，覆盖弹窗 UI、校验提示、后台徽标、平台脚本反馈及 CSV 导出报告。
+- **新增可选「禁止电脑休眠和黑屏」功能**：在新建批次与运行中面板新增防休眠开关（基于 `chrome.power.requestKeepAwake("display")`），在批量提交期间阻止电脑休眠或关闭屏幕；支持草稿持久化与任务中实时切换，并在暂停、等待处理、停止、完成、丢弃或浏览器重启恢复时自动释放。
+
+#### v0.3.1（2026-11-27）
+- 支持 Google Search Console 多账号路径（`/u/N/`）与 Bing 域名地址兼容。
+- 新增启动前站长后台语言校验（非简中/英文页面弹窗提醒）。
+- 全新浅色 / 深色双主题 UI 与图标设计，新增草稿自动保存恢复与完成后自动导出 CSV。
 
 ---
 
@@ -94,7 +109,7 @@
 
 Managing hundreds or thousands of outdated URLs, spam query parameters (such as `?filter_`), or post-migration cleanups one by one in Google Search Console and Bing Webmaster Tools is slow and tedious. Many third-party extensions cap free usage at 100 URLs per day or require paid licenses and accounts.
 
-**WPJZB URL Remover** is a **100% open-source (MIT), completely free** Chrome / Edge browser extension (Manifest V3) with **no daily limits, no accounts, and no paywalls**. It works seamlessly on both **English** and **Simplified Chinese** webmaster consoles, including multi-account Google URLs (`/u/0/`, `/u/1/`, etc.).
+**WPJZB URL Remover** is a **100% open-source (MIT), completely free** Chrome / Edge browser extension (Manifest V3) with **no daily limits, no accounts, and no paywalls**. It automatically matches your system/browser language (**Simplified Chinese** for `zh-CN`/`zh-SG`/`zh-Hans`, **English** for all other locales) and works seamlessly on both **English** and **Simplified Chinese** webmaster consoles, including multi-account Google URLs (`/u/0/`, `/u/1/`, etc.).
 
 ---
 
@@ -114,6 +129,7 @@ Managing hundreds or thousands of outdated URLs, spam query parameters (such as 
   - Paste links or import **CSV / TXT** files; automatic deduplication, property-ownership checks (`sc-domain:` and URL prefixes), and one-click invalid-row exclusion.
   - Persistent local drafts restore your input, preview, and IndexNow settings if the popup closes.
   - Pre-start language guard checks that Google/Bing tabs are in English or Simplified Chinese before running.
+  - **Optional Keep-Awake Mode**: Prevent system sleep and display turn-off (`chrome.power`) while a batch is actively running, configurable before starting or toggled mid-batch, and automatically released when paused, blocked, stopped, or completed.
   - **Safe** (3.5s delay between requests; up to 100 URLs per IndexNow batch), **Standard** (1.6s delay; up to 1,000 per IndexNow batch), and **Fast** (0.65s delay; up to 10,000 per IndexNow batch) pacing — Google and Bing process 1 URL per request with the configured interval — plus Pause, Resume, Stop, live badge progress, searchable results, and manual or automatic CSV export.
 
 ---
@@ -139,9 +155,20 @@ Outputs into `dist/`:
 - `WPJZB-URL-Remover-v<version>.zip` — wrapped folder archive for unpacked distribution.
 - `WPJZB-URL-Remover-v<version>-cws.zip` — flat-root archive (`manifest.json` at root) for extension store uploads.
 
+### Changelog
+
+#### v0.4.0 (2026-11-30)
+- **Automatic System Language Detection (Simplified Chinese / English)**: Automatically detects the user's browser/system locale—Simplified Chinese users (`zh`, `zh-CN`, `zh-SG`, `zh-Hans`) see the Simplified Chinese interface by default, while all non-Simplified Chinese users see the English interface across the popup UI, validation messages, status badges, platform feedback, and CSV exports.
+- **Optional Keep-Awake Protection**: Added an optional "Prevent sleep & screen off while running" toggle (`chrome.power.requestKeepAwake("display")`) available before starting and during an active batch, preventing system sleep or screen lock from stalling submissions and releasing automatically on pause, block, stop, completion, discard, or restart recovery.
+
+#### v0.3.1 (2026-11-27)
+- Multi-account Google Search Console `/u/N/` paths and Bing URL origin compatibility.
+- Pre-start language guard for Google and Bing webmaster consoles.
+- Redesigned light/dark UI, new icons, draft persistence, and optional auto-download CSV on completion.
+
 ### Privacy
 
-No developer backend, no analytics, and no tracking. All URL lists, drafts, keys, and job histories stay strictly local inside `chrome.storage.local`. Network calls only occur directly to `https://api.indexnow.org/indexnow` when you submit an IndexNow batch, or inside your own authenticated Google / Bing browser tabs.
+No developer backend, no analytics, and no tracking. All URL lists, drafts, keys, and job histories stay strictly local inside `chrome.storage.local`. Network calls only occur directly to `https://api.indexnow.org/indexnow` when you submit an IndexNow batch, or inside your own authenticated Google / Bing browser tabs. The `power` permission is only used locally while you enable the optional keep-awake toggle during a running batch.
 
 ## License
 

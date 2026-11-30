@@ -58,16 +58,22 @@
     return clean(element?.innerText);
   }
 
+  const simplifiedUiLang = /^zh(?:[-_](?:cn|sg|chs|hans)(?:[-_][a-z0-9]+)*)?$/i;
+  const msg = (zh, en) => {
+    const lang = globalThis.__wpjzbLang ?? (typeof navigator !== 'undefined' && simplifiedUiLang.test(navigator.language || '') ? 'zh' : 'en');
+    return lang === 'zh' ? zh : en;
+  };
+
   function only(root, selector, matches = () => true) {
     const elements = [...root.querySelectorAll(selector)].filter(element => visible(element) && matches(element));
-    if (elements.length > 1) throw new Error('Bing 页面出现多个匹配的控件，已暂停。');
+    if (elements.length > 1) throw new Error(msg('Bing 页面出现多个匹配的控件，已暂停。', 'Multiple matching Bing controls found. Paused.'));
     return elements[0];
   }
 
   function validUrl(value) {
     const url = new URL(value);
     if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.href.includes('#')) {
-      throw new Error('Bing 仅接受不含用户名、密码或片段的 HTTP(S) URL。');
+      throw new Error(msg('Bing 仅接受不含用户名、密码或片段的 HTTP(S) URL。', 'Bing only accepts HTTP(S) URLs without credentials or fragments.'));
     }
     return url;
   }
@@ -77,11 +83,14 @@
 
   function getContext() {
     if (!origins.has(location.origin) || location.pathname.replace(/\/$/, '').toLowerCase() !== path) {
-      throw new Error('请打开 Bing Webmaster Tools 的 Block URLs 页面。');
+      throw new Error(msg('请打开 Bing Webmaster Tools 的 Block URLs 页面。', 'Open the Bing Webmaster Tools Block URLs page.'));
     }
     const lang = document.documentElement.lang?.trim() || '';
     if ((lang && !supportedLang.test(lang)) || (!lang && !supportedBingTitles.has(names.BlockUrl_Title))) {
-      throw new Error(`请先将 Bing 页面语言切换为简体中文或英文，再开始或继续提交${lang ? `（当前语言：${lang}）` : ''}。`);
+      throw new Error(msg(
+        `请先将 Bing 页面语言切换为简体中文或英文，再开始或继续提交${lang ? `（当前语言：${lang}）` : ''}。`,
+        `Switch Bing Webmaster Tools language to English or Simplified Chinese first${lang ? ` (current: ${lang})` : ''}.`,
+      ));
     }
     const properties = new URLSearchParams(location.search).getAll('siteUrl');
     const selector = only(document, 'button[aria-label]', element =>
@@ -89,12 +98,12 @@
     const selected = selector && only(selector, '.userSiteName');
     const heading = only(document, 'h2', element => label(element) === names.BlockUrl_Title);
     if (properties.length !== 1 || !selected || !heading) {
-      throw new Error('请在 Bing 的站点菜单重选已验证站点，再打开阻止 URL 页面。');
+      throw new Error(msg('请在 Bing 的站点菜单重选已验证站点，再打开阻止 URL 页面。', 'Select a verified site in Bing Webmaster Tools and open Block URLs.'));
     }
     const property = validUrl(properties[0]);
     const display = label(selected);
     if (property.search || !display || validUrl(/^https?:\/\//i.test(display) ? display : `${property.protocol}//${display}`).href !== property.href) {
-      throw new Error('Bing 地址栏中的站点与界面选中的站点不一致。');
+      throw new Error(msg('Bing 地址栏中的站点与界面选中的站点不一致。', 'Bing URL site parameter does not match the selected site.'));
     }
     return { platform: 'bing', property: property.href, page: `${origin}${path}` };
   }
@@ -107,7 +116,7 @@
     const matches = [...form.querySelectorAll('input[type="radio"]')].flatMap(input =>
       [...input.labels].filter(element => visible(element) && label(element) === name).map(element => ({ input, element }))
     );
-    if (matches.length !== 1 || matches[0].input.disabled) throw new Error(`无法唯一识别 Bing 选项 ${name}。`);
+    if (matches.length !== 1 || matches[0].input.disabled) throw new Error(msg(`无法唯一识别 Bing 选项 ${name}。`, `Could not uniquely identify Bing option ${name}.`));
     return matches[0];
   }
 
@@ -179,15 +188,15 @@
     const surface = failure.kind === 'dialog' ? failure.dialog : failure.notice;
     if (failure.kind === 'dialog' || surface) {
       const dismiss = failure.kind === 'dialog' ? surface && button(surface, names.Ok) : noticeClose(surface);
-      if (!dismiss) throw new Error(`Bing 显示「${failure.message}」，但无法安全关闭提示。`);
+      if (!dismiss) throw new Error(msg(`Bing 显示「${failure.message}」，但无法安全关闭提示。`, `Bing showed "${failure.message}", but the notice could not be dismissed safely.`));
       dismiss.click();
-      if (!await waitFor(() => !visible(surface), 2500)) throw new Error(`Bing 未关闭「${failure.message}」提示。`);
+      if (!await waitFor(() => !visible(surface), 2500)) throw new Error(msg(`Bing 未关闭「${failure.message}」提示。`, `Bing did not close the "${failure.message}" notice.`));
     }
     if (visible(form)) {
       const cancel = button(panel, names.Cancel);
-      if (!cancel) throw new Error(`Bing 显示「${failure.message}」，但无法安全关闭表单。`);
+      if (!cancel) throw new Error(msg(`Bing 显示「${failure.message}」，但无法安全关闭表单。`, `Bing showed "${failure.message}", but the form could not be closed safely.`));
       cancel.click();
-      if (!await waitFor(() => !visible(form), 2500)) throw new Error('Bing 表单仍在打开，暂停队列。');
+      if (!await waitFor(() => !visible(form), 2500)) throw new Error(msg('Bing 表单仍在打开，暂停队列。', 'Bing form remained open. Queue paused.'));
     }
   }
 
@@ -209,22 +218,22 @@
       const property = new URL(context.property);
       const target = validUrl(url);
       if (target.origin !== property.origin || !(target.pathname === property.pathname || target.pathname.startsWith(`${property.pathname.replace(/\/$/, '')}/`))) {
-        throw new Error('URL 不在当前选中的 Bing 站点范围内。');
+        throw new Error(msg('URL 不在当前选中的 Bing 站点范围内。', 'URL is outside the selected Bing site scope.'));
       }
       if (!['exact', 'prefix'].includes(scope) || !['remove', 'cache'].includes(action) ||
           (scope === 'prefix' && (!target.pathname.endsWith('/') || target.href.includes('?')))) {
-        throw new Error('Bing 目录操作需要以 / 结尾且不含查询参数的目录 URL。');
+        throw new Error(msg('Bing 目录操作需要以 / 结尾且不含查询参数的目录 URL。', 'Bing directories must end with / and have no query parameters.'));
       }
 
       const oldDialogs = feedbackItems(null).filter(item => item.shown && item.kind === 'dialog');
-      if (oldDialogs.length > 1) throw new Error('Bing 同时显示多个提示，请先核对上次提交。');
+      if (oldDialogs.length > 1) throw new Error(msg('Bing 同时显示多个提示，请先核对上次提交。', 'Multiple Bing dialogs are open. Check the last submission first.'));
       if (oldDialogs.length) {
         const [oldDialog] = oldDialogs;
         if (platformLimit.test(oldDialog.message)) return { status: 'blocked', message: oldDialog.message };
         await dismissFailure(oldDialog, null, null);
-        if (getContext().property !== context.property) throw new Error('关闭旧提示期间 Bing 站点已改变。');
+        if (getContext().property !== context.property) throw new Error(msg('关闭旧提示期间 Bing 站点已改变。', 'Bing site changed while dismissing a previous dialog.'));
       }
-      if (only(document, '.blockUrlDeniedButton')) throw new Error('Bing 显示无法确认的弹窗，请先核对上次提交。');
+      if (only(document, '.blockUrlDeniedButton')) throw new Error(msg('Bing 显示无法确认的弹窗，请先核对上次提交。', 'Bing showed an unrecognized dialog. Check the last submission first.'));
       let form = only(document, formSelector);
       let prior = feedbackItems(form?.closest(panelSelector));
       if (!form) {
@@ -232,19 +241,19 @@
         const close = noticeClose(oldSuccess?.notice);
         if (close) {
           close.click();
-          if (!await waitFor(() => !visible(oldSuccess.element), 2500)) throw new Error('Bing 的上一条成功提示仍在显示。');
+          if (!await waitFor(() => !visible(oldSuccess.element), 2500)) throw new Error(msg('Bing 的上一条成功提示仍在显示。', 'Previous Bing success banner is still visible.'));
           prior = feedbackItems(null);
         }
         const header = only(document, '.containerHeader', element => !!only(element, 'h2', heading => label(heading) === names.BlockUrl_Title));
         const open = header && button(header, names.AddUrlToBlock);
-        if (!open || getContext().property !== context.property) throw new Error(`无法确认 Bing 当前站点或 ${names.AddUrlToBlock} 按钮。`);
+        if (!open || getContext().property !== context.property) throw new Error(msg(`无法确认 Bing 当前站点或 ${names.AddUrlToBlock} 按钮。`, `Could not verify Bing site or "${names.AddUrlToBlock}" button.`));
         open.click();
         form = await waitFor(() => only(document, formSelector), 5000);
       }
       const panel = form?.closest(panelSelector);
       const input = form && only(form, 'input[aria-label]', element => clean(element.getAttribute('aria-label')) === names.EnterUrl);
       if (!panel || !input || input.disabled || input.readOnly || input.value) {
-        throw new Error('Bing 表单无法确认，或已含有其他 URL。');
+        throw new Error(msg('Bing 表单无法确认，或已含有其他 URL。', 'Bing form could not be verified or already contains a URL.'));
       }
       const urlTypes = scope === 'prefix' ? [names.Directory, names.Page] : [names.Page, names.Directory];
       const blockTypes = action === 'cache' ? [names.CacheOnly, names.URLAndCache] : [names.URLAndCache, names.CacheOnly];
@@ -256,18 +265,18 @@
         if (!current.input.checked) current.element.click();
       }
       const confirm = await waitFor(() => {
-        if (!form.isConnected || getContext().property !== context.property) throw new Error('Bing 表单或站点已改变。');
+        if (!form.isConnected || getContext().property !== context.property) throw new Error(msg('Bing 表单或站点已改变。', 'Bing form or site changed.'));
         if (input.value !== target.href || ![urlTypes, blockTypes].every(([wanted, other]) =>
           radio(form, wanted).input.checked && !radio(form, other).input.checked)) return null;
         return button(panel, names.Submit);
       }, 2000);
-      if (!confirm) throw new Error('无法核对 Bing 的 URL、操作类型或提交按钮。');
+      if (!confirm) throw new Error(msg('无法核对 Bing 的 URL、操作类型或提交按钮。', 'Could not verify Bing URL, options, or Submit button.'));
 
       feedback = followSubmission(panel, confirm, prior);
       clicked = true;
       confirm.click();
       const outcome = await waitFor(() => {
-        if (getContext().property !== context.property) throw new Error('提交后 Bing 站点已改变，请在站长后台核对结果。');
+        if (getContext().property !== context.property) throw new Error(msg('提交后 Bing 站点已改变，请在站长后台核对结果。', 'Bing site changed after submitting. Check the console.'));
         const updates = feedback.read();
         const quota = updates.find(item => item.kind !== 'success' && platformLimit.test(item.message));
         if (quota) return { status: 'blocked', message: quota.message };
@@ -275,11 +284,11 @@
           (item.kind === 'error' && item.element.matches('.ms-TextField-errorMessage'))) ??
           updates.find(item => item.kind === 'error' && duplicateRequest.test(item.message));
         const success = updates.find(item => item.kind === 'success' && item.message === names.BlockUrl_AddSuccess);
-        if (failure && success) throw new Error('Bing 同时显示了成功与错误，请在站长后台核对结果。');
+        if (failure && success) throw new Error(msg('Bing 同时显示了成功与错误，请在站长后台核对结果。', 'Bing showed both success and error notices. Check the console.'));
         if (failure) return { status: duplicateRequest.test(failure.message) ? 'duplicate' : 'rejected', message: failure.message, failure };
         return success && !visible(form) ? { status: 'submitted', message: success.message } : null;
       }, 15000);
-      if (!outcome) return { status: 'uncertain', message: 'Bing 尚未显示本次提交的明确结果，请在站长后台核对。' };
+      if (!outcome) return { status: 'uncertain', message: msg('Bing 尚未显示本次提交的明确结果，请在站长后台核对。', 'Bing has not shown a clear outcome yet. Check the console.') };
       const { status, message, failure } = outcome;
       if (failure) await dismissFailure(failure, panel, form);
       return { status, message };

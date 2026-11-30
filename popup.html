@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,10 +18,10 @@
           <p class="subtitle">Google · Bing · IndexNow</p>
         </div>
       </div>
-      <span class="version-pill">v0.3.1</span>
+      <span class="version-pill">v0.4.0</span>
     </header>
 
-    <nav class="services" aria-label="服务">
+    <nav class="services" data-i18n-aria="nav-services-label" aria-label="Services">
       <button class="button service-tab" type="button" data-platform="google" aria-pressed="false">
         <span class="platform-dot platform-dot--google" aria-hidden="true"></span>
         <span>Google</span>
@@ -36,14 +36,14 @@
       </button>
     </nav>
 
-    <section class="site" aria-label="当前站点">
+    <section class="site" data-i18n-aria="site-section-label" aria-label="Current site">
       <div class="site-info">
-        <p class="site-platform" id="site-platform" data-ready="false">正在检测当前页面</p>
+        <p class="site-platform" id="site-platform" data-ready="false" data-i18n="site-checking">Checking current page</p>
         <p class="site-property" id="site-property"></p>
       </div>
       <button class="button quiet refresh-btn" id="refresh" type="button">
         <svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.67M13.5 2.5v2.75h-2.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>重新检测</span>
+        <span data-i18n="refresh-label">Re-check</span>
       </button>
     </section>
 
@@ -52,32 +52,32 @@
     <form class="panel compose-card" id="compose" hidden>
       <div class="field-group">
         <div class="field-heading">
-          <label for="urls">网址列表</label>
+          <label for="urls" data-i18n="urls-label">URLs</label>
           <div class="input-actions">
-            <button class="button chip" type="button" id="clear-urls">清空</button>
-            <button class="button chip" type="button" id="import-button">导入 CSV / TXT</button>
+            <button class="button chip" type="button" id="clear-urls" data-i18n="clear-urls">Clear</button>
+            <button class="button chip" type="button" id="import-button" data-i18n="import-button">Import CSV / TXT</button>
           </div>
           <input id="import-file" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
         </div>
         <textarea id="urls" rows="3" required spellcheck="false" aria-describedby="urls-hint" placeholder="https://example.com/old-page"></textarea>
-        <p class="hint" id="urls-hint">每行一个完整网址。</p>
+        <p class="hint" id="urls-hint" data-i18n="urls-hint">One full URL per line.</p>
       </div>
 
       <div class="fields" id="removal-options">
         <label class="field-stack">
-          <span class="field-label">操作</span>
+          <span class="field-label" data-i18n="action-label">Action</span>
           <select id="action">
-            <option value="remove">临时移除网址</option>
-            <option value="cache">清除缓存或摘要</option>
-            <option value="inspect" hidden disabled>只检查索引状态</option>
-            <option value="index" hidden disabled>检查并请求编入索引</option>
+            <option value="remove" data-i18n="action-remove">Temporarily remove URL</option>
+            <option value="cache" data-i18n="action-cache">Clear cache or snippet</option>
+            <option value="inspect" data-i18n="action-inspect" hidden disabled>Inspect index status</option>
+            <option value="index" data-i18n="action-index" hidden disabled>Inspect &amp; request indexing</option>
           </select>
         </label>
         <label class="field-stack">
-          <span class="field-label">范围</span>
+          <span class="field-label" data-i18n="scope-label">Scope</span>
           <select id="scope" aria-describedby="scope-hint">
-            <option value="exact">单个网址</option>
-            <option value="prefix">匹配网址前缀</option>
+            <option value="exact" data-i18n="scope-exact">Single URL</option>
+            <option value="prefix" data-i18n="scope-prefix">URL prefix</option>
           </select>
         </label>
       </div>
@@ -86,98 +86,109 @@
       <div id="indexnow-options" class="indexnow-options" hidden>
         <div class="field-group">
           <div class="field-heading">
-            <label for="indexnow-key">IndexNow 密钥</label>
+            <label for="indexnow-key" data-i18n="indexnow-key-label">IndexNow key</label>
             <div class="input-actions">
-              <button class="button chip" type="button" id="generate-key">生成密钥</button>
-              <button class="button chip" type="button" id="download-key" disabled>下载密钥文件</button>
+              <button class="button chip" type="button" id="generate-key" data-i18n="generate-key">Generate key</button>
+              <button class="button chip" type="button" id="download-key" data-i18n="download-key" disabled>Download key file</button>
             </div>
           </div>
-          <input id="indexnow-key" type="text" required spellcheck="false" autocomplete="off" placeholder="输入或生成 8-128 位密钥" aria-describedby="indexnow-hint">
+          <input id="indexnow-key" type="text" required spellcheck="false" autocomplete="off" data-i18n-placeholder="indexnow-key" placeholder="Enter or generate an 8–128 char key" aria-describedby="indexnow-hint">
         </div>
         <div class="field-group">
-          <label for="key-location">密钥文件地址（选填）</label>
-          <input id="key-location" type="url" spellcheck="false" placeholder="https://example.com/密钥.txt" aria-describedby="indexnow-hint">
-          <p class="hint" id="indexnow-hint">把密钥文件上传到网站根目录，或填写同一站点下的公开文件地址。</p>
+          <label for="key-location" data-i18n="key-location-label">Key file URL (optional)</label>
+          <input id="key-location" type="url" spellcheck="false" data-i18n-placeholder="key-location" placeholder="https://example.com/your-key.txt" aria-describedby="indexnow-hint">
+          <p class="hint" id="indexnow-hint" data-i18n="indexnow-hint">Upload the key file to your site root, or enter a public file URL on the same host.</p>
         </div>
       </div>
 
       <div class="compose-footer">
         <label class="field-stack speed-field">
-          <span class="field-label">提交速度</span>
+          <span class="field-label" data-i18n="speed-label">Speed</span>
           <select id="speed">
-            <option value="safe">安全</option>
-            <option value="standard" selected>标准</option>
-            <option value="fast">快速</option>
+            <option value="safe" data-i18n="speed-safe">Safe</option>
+            <option value="standard" data-i18n="speed-standard" selected>Standard</option>
+            <option value="fast" data-i18n="speed-fast">Fast</option>
           </select>
         </label>
-        <label class="check-field" for="auto-export">
-          <input id="auto-export" type="checkbox">
-          <span>批次完成时自动下载 CSV</span>
-        </label>
+        <div class="check-stack">
+          <label class="check-field" for="auto-export">
+            <input id="auto-export" type="checkbox">
+            <span data-i18n="auto-export-label">Auto-download CSV when finished</span>
+          </label>
+          <label class="check-field" for="keep-awake">
+            <input id="keep-awake" type="checkbox">
+            <span data-i18n="keep-awake-label">Prevent sleep &amp; screen off while running</span>
+          </label>
+        </div>
       </div>
 
-      <button class="button primary full" type="submit" id="prepare" disabled>预览批次</button>
+      <button class="button primary full" type="submit" id="prepare" data-i18n="prepare" disabled>Preview batch</button>
     </form>
 
     <section class="panel" id="preview" aria-labelledby="preview-title" hidden>
       <div class="panel-header">
-        <h2 id="preview-title">提交前核对</h2>
+        <h2 id="preview-title" data-i18n="preview-title">Review before starting</h2>
       </div>
       <p class="summary" id="preview-summary"></p>
       <p class="hint property-value" id="preview-property"></p>
       <p class="hint badge-note" id="preview-duplicates" hidden></p>
-      <p class="hint badge-note" id="preview-auto-export" hidden>批次完成时自动下载 CSV。</p>
+      <p class="hint badge-note" id="preview-auto-export" data-i18n="preview-auto-export" hidden>Auto-download CSV when finished.</p>
+      <p class="hint badge-note" id="preview-keep-awake" data-i18n="preview-keep-awake" hidden>System sleep and display turn-off will be prevented while running.</p>
       <p class="warning" id="preview-problems" hidden></p>
       <ol class="records" id="preview-rejected" hidden></ol>
       <div class="stack-actions">
-        <button class="button secondary full" id="skip-invalid" type="button" hidden>排除无效项并重新预览</button>
+        <button class="button secondary full" id="skip-invalid" type="button" data-i18n="skip-invalid" hidden>Exclude invalid URLs &amp; re-preview</button>
         <button class="button primary full" id="start" type="button" hidden disabled></button>
-        <button class="button secondary full" id="edit-preview" type="button">返回修改</button>
+        <button class="button secondary full" id="edit-preview" type="button" data-i18n="edit-preview">Back to edit</button>
       </div>
     </section>
 
     <section class="panel" id="job" aria-labelledby="job-title" hidden>
       <div class="job-heading">
-        <h2 id="job-title">当前批次</h2>
+        <h2 id="job-title" data-i18n="job-title">Current batch</h2>
         <span class="job-status" id="job-status"></span>
       </div>
       <p class="hint property-value" id="job-property"></p>
-      <progress id="job-progress" max="1" value="0" aria-label="批次进度"></progress>
+      <progress id="job-progress" max="1" value="0" data-i18n-aria="job-progress-label" aria-label="Batch progress"></progress>
       <div class="progress-caption">
         <span id="job-count" aria-live="polite"></span>
         <span id="job-results-count"></span>
       </div>
+      <label class="check-field check-field--compact" id="job-keep-awake-wrap" for="job-keep-awake" hidden>
+        <input id="job-keep-awake" type="checkbox">
+        <span data-i18n="job-keep-awake-label">Prevent sleep &amp; screen off</span>
+      </label>
       <p class="hint job-note" id="job-note" hidden></p>
       <div id="result-filters" class="result-filters" hidden>
         <div class="fields">
           <label class="field-stack">
-            <span class="field-label">搜索结果</span>
-            <input id="result-search" type="search" autocomplete="off" placeholder="网址或结果说明">
+            <span class="field-label" data-i18n="result-search-label">Search results</span>
+            <input id="result-search" type="search" autocomplete="off" data-i18n-placeholder="result-search" placeholder="URL or details">
           </label>
           <label class="field-stack">
-            <span class="field-label">结果状态</span>
+            <span class="field-label" data-i18n="result-status-label">Result status</span>
             <select id="result-status">
-              <option value="">全部状态</option>
+              <option value="" data-i18n="result-status-all">All statuses</option>
             </select>
           </label>
         </div>
         <p class="hint" id="result-match-count" aria-live="polite"></p>
       </div>
-      <ol class="records" id="job-results" aria-label="批次结果" hidden></ol>
+      <ol class="records" id="job-results" data-i18n-aria="job-results-label" aria-label="Batch results" hidden></ol>
       <div class="job-actions">
-        <button class="button primary" id="pause" type="button" hidden>暂停</button>
-        <button class="button primary" id="resume" type="button" hidden>继续</button>
-        <button class="button secondary" id="export" type="button" hidden>导出 CSV</button>
-        <button class="button secondary" id="focus-tab" type="button" hidden>转到任务标签页</button>
-        <button class="button danger-ghost" id="stop" type="button" hidden>停止批次</button>
-        <button class="button danger-ghost" id="discard" type="button" hidden>丢弃批次</button>
-        <button class="button primary" id="new" type="button" hidden>新建批次</button>
+        <button class="button primary" id="pause" type="button" data-i18n="pause" hidden>Pause</button>
+        <button class="button primary" id="resume" type="button" data-i18n="resume" hidden>Resume</button>
+        <button class="button secondary" id="export" type="button" data-i18n="export" hidden>Export CSV</button>
+        <button class="button secondary" id="focus-tab" type="button" data-i18n="focus-tab" hidden>Go to task tab</button>
+        <button class="button danger-ghost" id="stop" type="button" data-i18n="stop" hidden>Stop batch</button>
+        <button class="button danger-ghost" id="discard" type="button" data-i18n="discard" hidden>Discard batch</button>
+        <button class="button primary" id="new" type="button" data-i18n="new" hidden>New batch</button>
       </div>
       <div class="discard-confirm" id="discard-confirm" hidden>
-        <p>丢弃会删除本地批次和结果。已提交到站长后台的请求仍然有效。</p>
+        <p data-i18n="discard-confirm-text">Discarding deletes the local batch and results. Requests already submitted to the webmaster console remain active.</p>
         <div class="job-actions">
-          <button class="button secondary" id="cancel-discard" type="button">取消</button>
-          <button class="button danger" id="confirm-discard" type="button">确认丢弃</button>
+          <button class="button secondary" id="cancel-discard" type="button" data-i18n="cancel-discard">Cancel</button>
+          <button class="button danger" id="confirm-discard" type="button" data-i18n="confirm-discard">Confirm discard</button>
         </div>
       </div>
     </section>

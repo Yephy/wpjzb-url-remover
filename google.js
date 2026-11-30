@@ -53,11 +53,19 @@
   ]);
 
   const supportedLang = /^(?:en(?:-[a-z0-9]+)*|zh(?:-(?:cn|sg|chs|hans)(?:-[a-z0-9]+)*)?)$/i;
+  const simplifiedUiLang = /^zh(?:[-_](?:cn|sg|chs|hans)(?:[-_][a-z0-9]+)*)?$/i;
+  const msg = (zh, en) => {
+    const lang = globalThis.__wpjzbLang ?? (typeof navigator !== 'undefined' && simplifiedUiLang.test(navigator.language || '') ? 'zh' : 'en');
+    return lang === 'zh' ? zh : en;
+  };
 
   function assertLanguage(url) {
     const lang = document.documentElement.lang?.trim() || url.searchParams.get("hl")?.trim() || "";
     if (lang && !supportedLang.test(lang)) {
-      throw new Error(`请先将 Google 页面语言切换为简体中文或英文，再开始或继续提交（当前语言：${lang}）。`);
+      throw new Error(msg(
+        `请先将 Google 页面语言切换为简体中文或英文，再开始或继续提交（当前语言：${lang}）。`,
+        `Switch Google Search Console language to English or Simplified Chinese first (current: ${lang}).`,
+      ));
     }
   }
 
@@ -65,7 +73,10 @@
     const url = new URL(location.href);
     const properties = url.searchParams.getAll("resource_id");
     if (url.origin !== "https://search.google.com" || !removalsPath.test(url.pathname) || properties.length !== 1 || !properties[0]) {
-      throw new Error("请打开 Google Search Console 的「移除」页面，并选择站点属性。");
+      throw new Error(msg(
+        "请打开 Google Search Console 的「移除」页面，并选择站点属性。",
+        "Open Google Search Console Removals and select a site property.",
+      ));
     }
     assertLanguage(url);
     return { platform: "google", property: properties[0], page };
@@ -251,13 +262,15 @@
 
   async function dismissDuplicate({ root, close }, assertContext, ignored = null) {
     assertContext();
-    if (duplicateDialog(dialogRoots(), ignored)?.close !== close) throw new Error('Google 的重复请求窗口发生变化。');
+    if (duplicateDialog(dialogRoots(), ignored)?.close !== close) {
+      throw new Error(msg('Google 的重复请求窗口发生变化。', 'Google duplicate request dialog changed unexpectedly.'));
+    }
     close.click();
     await waitFor(() => {
       assertContext();
       return !dialogRoots().includes(root) || !all(root, textElements).some(element =>
         duplicateBodies.includes(messageLabel(text(element))));
-    }, 'Google 的重复请求窗口尚未关闭，请检查后继续。');
+    }, msg('Google 的重复请求窗口尚未关闭，请检查后继续。', 'Google duplicate request dialog did not close. Check the page and resume.'));
   }
 
   function isSuccessText(value) {
@@ -427,14 +440,16 @@
       const context = getContext();
       if (!["remove", "cache"].includes(action) || !["exact", "prefix"].includes(scope) ||
         (action === "cache" && scope !== "exact")) {
-        return { status: "rejected", message: "Google 不支持该操作和匹配范围的组合。" };
+        return { status: "rejected", message: msg("Google 不支持该操作和匹配范围的组合。", "Unsupported Google action and scope combination.") };
       }
       const target = new URL(url);
       if (!["http:", "https:"].includes(target.protocol) || target.username || target.password || target.hash) {
-        return { status: "rejected", message: "请输入不含账户信息和锚点的 HTTP 或 HTTPS URL。" };
+        return { status: "rejected", message: msg("请输入不含账户信息和锚点的 HTTP 或 HTTPS URL。", "Enter an HTTP or HTTPS URL without credentials or fragments.") };
       }
       const assertContext = () => {
-        if (getContext().property !== context.property) throw new Error("Google 站点属性已切换。");
+        if (getContext().property !== context.property) {
+          throw new Error(msg("Google 站点属性已切换。", "Google Search Console property changed."));
+        }
       };
       let initialRoots = dialogRoots();
       const previousDuplicate = duplicateDialog(initialRoots);
@@ -453,7 +468,7 @@
           }
         }
         if (otherDialog(initialRoots, request.root, ignoredRoots)) {
-          throw new Error("Google 页面有其他对话框，请处理该对话框后继续。");
+          throw new Error(msg("Google 页面有其他对话框，请处理该对话框后继续。", "Another dialog is open on Google Search Console. Dismiss it and resume."));
         }
       } else {
         let open;
@@ -461,25 +476,33 @@
           open = await waitFor(() => {
             const opener = control(document, labels.open);
             return canClick(opener) && opener;
-          }, "未找到可操作的「新要求」按钮。请确认当前为 Google 的「暂时移除」标签页，并检查是否有对话框遮挡。");
+          }, msg(
+            "未找到可操作的「新要求」按钮。请确认当前为 Google 的「暂时移除」标签页，并检查是否有对话框遮挡。",
+            "Could not find an active 'New request' button. Ensure you are on the Temporary removals tab with no blocking dialog.",
+          ));
         } catch (error) {
           if (otherDialog(dialogRoots())) {
-            throw new Error("Google 页面有其他对话框，请处理该对话框后继续。");
+            throw new Error(msg("Google 页面有其他对话框，请处理该对话框后继续。", "Another dialog is open on Google Search Console. Dismiss it and resume."));
           }
           throw error;
         }
         assertContext();
         for (const root of dialogRoots()) ignoredRoots.add(root);
         open.click();
-        request = await waitFor(() => requestForm(dialogRoots()), "已点击「新要求」，但无法核对表单标题、操作标签、输入框和按钮。");
+        request = await waitFor(() => requestForm(dialogRoots()), msg(
+          "已点击「新要求」，但无法核对表单标题、操作标签、输入框和按钮。",
+          "Clicked 'New request', but could not verify the form fields and buttons.",
+        ));
         ignoredRoots.delete(request.root);
       }
-      if (request.input.value) throw new Error("Google 的「新要求」已填有网址，请先处理原表单。");
+      if (request.input.value) {
+        throw new Error(msg("Google 的「新要求」已填有网址，请先处理原表单。", "Google 'New request' form already contains a URL. Clear or finish it first."));
+      }
       const form = request.root;
-      const tab = await waitFor(() => control(form, labels[action], tabRole), "未识别到 Google 的操作标签。");
+      const tab = await waitFor(() => control(form, labels[action], tabRole), msg("未识别到 Google 的操作标签。", "Could not identify the Google action tab."));
       const actionSelected = () => tab.isConnected && tab.getAttribute("aria-selected") === "true";
       if (!actionSelected() && canClick(tab)) tab.click();
-      await waitFor(actionSelected, "无法确认 Google 的操作类型。");
+      await waitFor(actionSelected, msg("无法确认 Google 的操作类型。", "Could not confirm the selected Google action."));
       let scopeSelected = () => true;
       if (action === "remove") {
         let found = 0;
@@ -487,7 +510,10 @@
           const match = scopeControls(form);
           found = match.found;
           return match.pair;
-        }, () => `无法唯一核对 Google 的单网址和前缀选项，已识别 ${found}/2 项选中状态。`);
+        }, () => msg(
+          `无法唯一核对 Google 的单网址和前缀选项，已识别 ${found}/2 项选中状态。`,
+          `Could not verify both Google URL scope radio options (matched ${found}/2).`,
+        ));
         const otherScope = scope === 'exact' ? 'prefix' : 'exact';
         scopeSelected = () => {
           const current = scopeControls(form).pair;
@@ -495,15 +521,15 @@
         };
         if (!scopeSelected()) {
           const target = pair[scope].target;
-          if (!canClick(target)) throw new Error('Google 的目标匹配范围选项不可操作。');
+          if (!canClick(target)) throw new Error(msg('Google 的目标匹配范围选项不可操作。', 'Google target scope option is not clickable.'));
           target.click();
-          await waitFor(scopeSelected, 'Google 未确认所选匹配范围，已暂停。');
+          await waitFor(scopeSelected, msg('Google 未确认所选匹配范围，已暂停。', 'Google did not confirm the selected scope. Paused.'));
         }
       }
-      const input = await waitFor(() => urlField(form), "未识别到唯一的 Google URL 输入框。");
+      const input = await waitFor(() => urlField(form), msg("未识别到唯一的 Google URL 输入框。", "Could not find a unique Google URL input field."));
       assertContext();
       if (input.value || !canClick(input) || otherDialog(dialogRoots(), form, ignoredRoots)) {
-        throw new Error("Google 表单已填有网址或发生变化，请先检查原表单。");
+        throw new Error(msg("Google 表单已填有网址或发生变化，请先检查原表单。", "Google form changed or already contains a URL. Check the page."));
       }
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, url);
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -511,11 +537,11 @@
       const next = await waitFor(() => {
         const button = control(form, labels.next);
         return canClick(button) && button;
-      }, "Google 的「下一页」按钮不可用。");
+      }, msg("Google 的「下一页」按钮不可用。", "Google 'Next' button is not available."));
       assertContext();
       const roots = dialogRoots();
       if (!actionSelected() || !scopeSelected() || input.value !== url || !roots.includes(form) || otherDialog(roots, form, ignoredRoots)) {
-        throw new Error("Google 表单中的 URL 或操作与队列不一致。");
+        throw new Error(msg("Google 表单中的 URL 或操作与队列不一致。", "Google form URL or action no longer matches the queue."));
       }
       next.click();
 
@@ -524,13 +550,13 @@
         const limits = messages.filter(message => quotaPatterns.some(pattern => pattern.test(message)));
         if (limits.length) {
           const daily = limits.some(message => dailyLimits.some(pattern => pattern.test(message)));
-          return { status: "blocked", message: "Google 提示已达配额或需要稍后重试。",
+          return { status: "blocked", message: msg("Google 提示已达配额或需要稍后重试。", "Google reported a quota limit or asked to try again later."),
             ...(daily && { retryAt: Date.now() + 24 * 60 * 60 * 1000 }) };
         }
         const duplicate = duplicateDialog(dialogRoots(), ignoredRoots);
         if (duplicate) return { duplicate };
         if (messages.some(message => rejectionPatterns.some(pattern => pattern.test(message)))) {
-          return { status: "rejected", message: "Google 拒绝了此 URL，请检查站点属性、URL 或已有请求。" };
+          return { status: "rejected", message: msg("Google 拒绝了此 URL，请检查站点属性、URL 或已有请求。", "Google rejected this URL. Check the property, URL, or existing requests.") };
         }
         return null;
       }
@@ -541,11 +567,11 @@
             await chrome.storage.local.set({ [receiptKey]: { url, scope, action, property: context.property, status: 'duplicate' } });
           }
           await dismissDuplicate(result.duplicate, assertContext, ignoredRoots);
-          return { status: 'duplicate', message: 'Google 确认该网址已有一项有效请求。' };
+          return { status: 'duplicate', message: msg('Google 确认该网址已有一项有效请求。', 'Google confirmed an active request already exists for this URL.') };
         }
         if (result.status !== 'rejected' || !otherDialog(dialogRoots(), null, ignoredRoots)) return result;
         const dismiss = rejectionDismissal(dialogRoots(), url, originalFeedback, ignoredRoots);
-        const message = 'Google 拒绝了该网址，相关窗口仍需处理，请检查后继续。';
+        const message = msg('Google 拒绝了该网址，相关窗口仍需处理，请检查后继续。', 'Google rejected the URL and a dialog remains open. Check the page and resume.');
         if (!dismiss) return { status: 'blocked', message };
         assertContext();
         dismiss.click();
@@ -563,7 +589,7 @@
         const result = response();
         if (result) return { result };
         return confirmationFor(url, dialogRoots(), ignoredRoots);
-      }, "点击「下一页」后无法同时核对 Google 的目标网址和提交按钮，请检查 Google 确认窗口。");
+      }, msg("点击「下一页」后无法同时核对 Google 的目标网址和提交按钮，请检查 Google 确认窗口。", "Could not verify the target URL and submit button after clicking Next. Check the Google dialog."));
       if (confirmation.result) return await finish(confirmation.result);
       ignoredRoots.delete(confirmation.root);
       assertContext();
@@ -578,17 +604,17 @@
         const currentRoots = dialogRoots();
         if ((currentRoots.includes(confirmation.root) && interactiveDialog(confirmation.root)) ||
             currentRoots.some(root => !ignoredRoots.has(root) && hasDialogText(root, submittingLabels))) return null;
-        if (success.seen()) return { status: "submitted", message: "Google 显示已提交请求。" };
+        if (success.seen()) return { status: "submitted", message: msg("Google 显示已提交请求。", "Google confirmed request submitted.") };
         const after = history(url, scope, labels[action]);
         if (after.length <= before.length) return null;
         const newRows = after.filter(row => !before.some(old => old.signature === row.signature));
         if (newRows.length !== 1) return null;
         if (newRows[0].state === "rejected") {
-          return { status: "rejected", message: "Google 的请求记录显示请求遭拒。" };
+          return { status: "rejected", message: msg("Google 的请求记录显示请求遭拒。", "Google request history shows the request was denied.") };
         }
-        if (newRows[0].state) return { status: "submitted", message: "Google 已记录请求。" };
+        if (newRows[0].state) return { status: "submitted", message: msg("Google 已记录请求。", "Google recorded the request.") };
         return null;
-      }, "已点击「提交请求」，但未能核实成功提示或新记录。请在 Google 页面核对后再继续。");
+      }, msg("已点击「提交请求」，但未能核实成功提示或新记录。请在 Google 页面核对后再继续。", "Clicked Submit request, but could not verify confirmation or history. Check Google Search Console."));
       return await finish(result);
     } catch (error) {
       return { status: submitted ? "uncertain" : "blocked", message: error.message };

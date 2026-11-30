@@ -28,6 +28,11 @@
   const unique = list => list.length === 1 ? list[0] : null;
 
   const supportedLang = /^(?:en(?:-[a-z0-9]+)*|zh(?:-(?:cn|sg|chs|hans)(?:-[a-z0-9]+)*)?)$/i;
+  const simplifiedUiLang = /^zh(?:[-_](?:cn|sg|chs|hans)(?:[-_][a-z0-9]+)*)?$/i;
+  const msg = (zh, en) => {
+    const lang = globalThis.__wpjzbLang ?? (typeof navigator !== 'undefined' && simplifiedUiLang.test(navigator.language || '') ? 'zh' : 'en');
+    return lang === 'zh' ? zh : en;
+  };
 
   function getContext() {
     const current = new URL(location.href);
@@ -35,11 +40,17 @@
     if (current.origin !== 'https://search.google.com' ||
         (!inspectPath.test(current.pathname) && !removalsPath.test(current.pathname)) ||
         properties.length !== 1 || !properties[0]) {
-      throw new Error('请打开 Google「网址检查」或「移除」页面，在左上角选择站点资源。');
+      throw new Error(msg(
+        '请打开 Google「网址检查」或「移除」页面，在左上角选择站点资源。',
+        'Open Google URL Inspection or Removals and select a property.',
+      ));
     }
     const lang = document.documentElement.lang?.trim() || current.searchParams.get('hl')?.trim() || '';
     if (lang && !supportedLang.test(lang)) {
-      throw new Error(`请先将 Google 页面语言切换为简体中文或英文，再开始或继续提交（当前语言：${lang}）。`);
+      throw new Error(msg(
+        `请先将 Google 页面语言切换为简体中文或英文，再开始或继续提交（当前语言：${lang}）。`,
+        `Switch Google Search Console language to English or Simplified Chinese first (current: ${lang}).`,
+      ));
     }
     return { platform: 'google', property: properties[0], page };
   }
@@ -47,7 +58,7 @@
   function checkedUrl(raw, property) {
     const url = new URL(raw);
     if (!/^https?:$/u.test(url.protocol) || url.username || url.password || url.href.includes('#')) {
-      throw new Error('Google 网址检查需要不含凭据和片段的 HTTP(S) URL。');
+      throw new Error(msg('Google 网址检查需要不含凭据和片段的 HTTP(S) URL。', 'Google URL Inspection requires an HTTP(S) URL without credentials or fragments.'));
     }
     if (property.startsWith('sc-domain:')) {
       const domain = property.slice(10);
@@ -59,7 +70,7 @@
       const prefix = new URL(property);
       if (!prefix.search && !prefix.hash && url.origin === prefix.origin && url.href.startsWith(prefix.href)) return url.href;
     }
-    throw new Error('网址不属于当前 Google 站点资源。');
+    throw new Error(msg('网址不属于当前 Google 站点资源。', 'URL does not belong to the current Google property.'));
   }
 
   function accessibleName(element) {
@@ -122,8 +133,8 @@
 
   function reportDetails(root) {
     const fields = new Map([
-      ['last crawl', '上次抓取'], ['上次抓取时间', '上次抓取'],
-      ['google-selected canonical', 'Google 选定的规范网址'], ['google 选择的规范网址', 'Google 选定的规范网址'],
+      ['last crawl', msg('上次抓取', 'Last crawl')], ['上次抓取时间', msg('上次抓取', 'Last crawl')],
+      ['google-selected canonical', msg('Google 选定的规范网址', 'Google-selected canonical')], ['google 选择的规范网址', msg('Google 选定的规范网址', 'Google-selected canonical')],
     ]);
     const details = new Set();
     for (const row of all(root, 'tr,[role="row"],dt')) {
@@ -173,7 +184,7 @@
   async function waitFor(read, context, duration) {
     const until = performance.now() + duration;
     do {
-      if (getContext().property !== context.property) throw new Error('Google 当前站点资源已改变，请核对队列。');
+      if (getContext().property !== context.property) throw new Error(msg('Google 当前站点资源已改变，请核对队列。', 'Google property changed. Check the queue.'));
       const result = read();
       if (result) return result;
       await new Promise(resolve => setTimeout(resolve, 120));
@@ -185,9 +196,9 @@
     const dialog = item?.element.closest(dialogs);
     if (!dialog) return;
     const close = named(dialog, closeLabels);
-    if (!canClick(close)) throw new Error('无法确认关闭 Google 的结果提示，请核对当前网址后继续。');
+    if (!canClick(close)) throw new Error(msg('无法确认关闭 Google 的结果提示，请核对当前网址后继续。', 'Could not close Google result dialog. Check this URL and resume.'));
     close.click();
-    if (!await waitFor(() => !visible(dialog), context, 2500)) throw new Error('Google 的结果提示仍在显示。');
+    if (!await waitFor(() => !visible(dialog), context, 2500)) throw new Error(msg('Google 的结果提示仍在显示。', 'Google result dialog is still open.'));
   }
 
   function resultMessage(report) {
@@ -199,7 +210,7 @@
     let signal;
     try {
       const context = getContext();
-      if (!['inspect', 'index'].includes(action) || scope !== 'exact') throw new Error('Google 网址检查和请求索引仅支持单个网址。');
+      if (!['inspect', 'index'].includes(action) || scope !== 'exact') throw new Error(msg('Google 网址检查和请求索引仅支持单个网址。', 'Google URL Inspection only supports single URLs.'));
       const target = checkedUrl(url, context.property);
       const old = visibleFeedback()[0];
       if (old?.status === 'blocked') return { status: 'blocked', message: old.message };
@@ -217,12 +228,12 @@
         const previousId = reportId();
         const previousLive = reportFor(target, true);
         const input = searchInput();
-        if (!canClick(input)) throw new Error('无法唯一确认 Google 顶部网址检查输入框。');
+        if (!canClick(input)) throw new Error(msg('无法唯一确认 Google 顶部网址检查输入框。', 'Could not locate the Google URL Inspection search box.'));
         signal = observeFeedback();
         input.focus();
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, target);
         input.dispatchEvent(new Event('input', { bubbles: true }));
-        if (!input.isConnected || input.value !== target || getContext().property !== context.property) throw new Error('无法确认 Google 正在检查指定网址。');
+        if (!input.isConnected || input.value !== target || getContext().property !== context.property) throw new Error(msg('无法确认 Google 正在检查指定网址。', 'Could not confirm Google is inspecting the target URL.'));
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
         const inspected = await waitFor(() => {
           const item = signal.read();
@@ -237,13 +248,13 @@
           return { status, message };
         }
         report = inspected?.report;
-        if (!report) return { status: 'uncertain', message: '未能确认 Google 返回的是本次检查的网址。' };
+        if (!report) return { status: 'uncertain', message: msg('未能确认 Google 返回的是本次检查的网址。', 'Could not confirm the Google inspection report matches this URL.') };
       }
       const indexedMessage = resultMessage(report);
       if (action === 'inspect') return { status: 'inspected', message: indexedMessage };
 
       const test = named(report.root, liveLabels);
-      if (!canClick(test) || reportFor(target, true)) throw new Error('无法确认当前网址的「测试实际网址」按钮，或已有实时测试。');
+      if (!canClick(test) || reportFor(target, true)) throw new Error(msg('无法确认当前网址的「测试实际网址」按钮，或已有实时测试。', 'Could not find the "Test live URL" button or a live test is already shown.'));
       const oldLive = new Map([...document.querySelectorAll(headings)].filter(element =>
         liveEligible.test(text(element)) || liveIneligible.test(text(element))).map(element => [element, text(element)]));
       signal = observeFeedback();
@@ -260,22 +271,22 @@
         if (status === 'rejected') await dismiss(tested.item, context);
         return { status, message };
       }
-      if (!tested) return { status: 'uncertain', message: '未能确认当前网址的实时测试结果，请在 Search Console 核对。' };
+      if (!tested) return { status: 'uncertain', message: msg('未能确认当前网址的实时测试结果，请在 Search Console 核对。', 'Could not confirm the live test result. Check Google Search Console.') };
       if (liveIneligible.test(tested.report.status)) return { status: 'rejected', message: resultMessage(tested.report) };
       const current = reportFor(target, true);
       const request = current && (named(current.card, requestLabels) || named(current.root, requestLabels));
       if (!canClick(request) || current.id !== tested.report.id || getContext().property !== context.property) {
-        throw new Error('无法确认当前网址的「请求编入索引」按钮。');
+        throw new Error(msg('无法确认当前网址的「请求编入索引」按钮。', 'Could not find the "Request indexing" button for this URL.'));
       }
 
       signal = observeFeedback();
       dispatched = true;
       request.click();
       const item = await waitFor(() => {
-        if (reportId() !== current.id) throw new Error('提交后 Google 网址检查页面已改变，请核对本次请求。');
+        if (reportId() !== current.id) throw new Error(msg('提交后 Google 网址检查页面已改变，请核对本次请求。', 'Google URL Inspection page changed after requesting indexing. Check the page.'));
         return signal.read();
       }, context, 105000);
-      if (!item) return { status: 'uncertain', message: 'Google 尚未确认已接受本次索引请求，请在 Search Console 核对。' };
+      if (!item) return { status: 'uncertain', message: msg('Google 尚未确认已接受本次索引请求，请在 Search Console 核对。', 'Google did not confirm the indexing request. Check Search Console.') };
       if (item.status !== 'blocked') await dismiss(item, context);
       return { status: item.status, message: item.status === 'submitted' ? `${item.message} · ${indexedMessage}` : item.message };
     } catch (error) {

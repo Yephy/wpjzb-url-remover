@@ -1,17 +1,15 @@
+import {
+  isZh,
+  jobStatusLabels,
+  platformLabels,
+  speedNames,
+  staticPlaceholders,
+  staticTexts,
+  t,
+} from "./i18n.js";
 import { reportCsv, reportFilename, resultStatuses } from "./report.js";
 
 const $ = id => document.getElementById(id);
-const platforms = {
-  google: {
-    name: "Google Search Console",
-    remove: "临时移除网址", cache: "清除搜索摘要", prefix: "匹配网址前缀",
-    inspect: "只检查索引状态", index: "检查并请求编入索引",
-  },
-  bing: { name: "Bing Webmaster Tools", remove: "屏蔽网址及缓存", cache: "仅屏蔽缓存", prefix: "整个目录" },
-  indexnow: { name: "IndexNow", push: "提交网址变更通知" },
-};
-const speedNames = { safe: "安全", standard: "标准", fast: "快速" };
-const jobStatuses = { running: "提交中", paused: "已暂停", blocked: "等待处理", done: "已完成", stopped: "已停止" };
 const googleInspectionPage = "https://search.google.com/search-console/inspect";
 const indexNowKeyPattern = /^[a-zA-Z0-9-]{8,128}$/u;
 const serviceButtons = [...document.querySelectorAll("[data-platform]")];
@@ -25,6 +23,24 @@ let confirmingDiscard = false;
 let busy = false;
 let draftWrite = Promise.resolve();
 
+function applyTranslations() {
+  document.documentElement.lang = isZh ? "zh-CN" : "en";
+  for (const element of document.querySelectorAll("[data-i18n]")) {
+    const value = staticTexts[element.dataset.i18n];
+    if (value !== undefined) element.textContent = value;
+  }
+  for (const element of document.querySelectorAll("[data-i18n-placeholder]")) {
+    const value = staticPlaceholders[element.dataset.i18nPlaceholder];
+    if (value !== undefined) element.placeholder = value;
+  }
+  for (const element of document.querySelectorAll("[data-i18n-aria]")) {
+    const value = staticTexts[element.dataset.i18nAria];
+    if (value !== undefined) element.setAttribute("aria-label", value);
+  }
+}
+
+applyTranslations();
+
 function saveDraft() {
   const draft = {
     platform: preferredPlatform || context?.platform,
@@ -33,6 +49,7 @@ function saveDraft() {
     scope: $("scope").value,
     speed: $("speed").value,
     autoExport: $("auto-export").checked,
+    keepAwake: $("keep-awake").checked,
     key: $("indexnow-key").value,
     keyLocation: $("key-location").value,
     previewContext: preview?.context || null,
@@ -48,7 +65,7 @@ function clearDraft() {
 }
 
 function saveDraftInBackground() {
-  saveDraft().catch(() => setNotice("草稿保存失败，请检查扩展的本地存储。"));
+  saveDraft().catch(() => setNotice(t("草稿保存失败，请检查扩展的本地存储。", "Failed to save draft. Check local extension storage.")));
 }
 
 function setNotice(message) {
@@ -57,9 +74,14 @@ function setNotice(message) {
 }
 
 function operation(platform, action, scope) {
-  const labels = platforms[platform];
+  const labels = platformLabels[platform];
   if (platform === "indexnow") return labels.push;
-  return `${labels[action]} · ${scope === "exact" ? "单个网址" : labels.prefix}`;
+  return `${labels[action]} · ${scope === "exact" ? t("单个网址", "Single URL") : labels.prefix}`;
+}
+
+function speedDisplay(speed) {
+  const name = speedNames[speed || "standard"];
+  return isZh ? `${name}档` : `${name} pacing`;
 }
 
 function isInspectionAction(action) {
@@ -72,7 +94,7 @@ function hasEnded(status) {
 
 async function request(type, payload) {
   const response = await chrome.runtime.sendMessage({ type, ...payload });
-  if (!response?.ok) throw new Error(response?.error || "扩展后台没有返回结果，请重新检测页面。");
+  if (!response?.ok) throw new Error(response?.error || t("扩展后台没有返回结果，请重新检测页面。", "Background service did not respond. Re-check the page."));
   return response;
 }
 
@@ -81,7 +103,7 @@ function renderInputs() {
   const isIndexNow = platform === "indexnow";
   const isGoogle = platform === "google";
   const onInspectionPage = isGoogle && context.page === googleInspectionPage;
-  const labels = platforms[platform];
+  const labels = platformLabels[platform];
   const action = $("action");
   const scope = $("scope");
   const prefix = scope.options[1];
@@ -110,12 +132,12 @@ function renderInputs() {
   hint.hidden = isIndexNow || (!inspecting && scope.value !== "prefix");
   if (inspecting) {
     hint.textContent = action.value === "inspect"
-      ? "逐个记录 Google 返回的索引状态。"
-      : "逐个检查网址并记录 Google 的索引请求反馈。";
+      ? t("逐个记录 Google 返回的索引状态。", "Records index status returned by Google for each URL.")
+      : t("逐个检查网址并记录 Google 的索引请求反馈。", "Inspects each URL, runs a live test, and requests indexing.");
   } else {
     hint.textContent = platform === "bing"
-      ? "会影响目录内所有网址。请输入以 / 结尾且不含查询参数的目录网址。"
-      : "匹配此前缀的所有网址都会受影响。";
+      ? t("会影响目录内所有网址。请输入以 / 结尾且不含查询参数的目录网址。", "Affects all URLs inside the directory. End with / and omit query parameters.")
+      : t("匹配此前缀的所有网址都会受影响。", "All URLs matching this prefix will be affected.");
   }
   $("prepare").disabled = busy || !context || !$("urls").value.trim() || (isIndexNow && !$("indexnow-key").value.trim());
 }
@@ -139,19 +161,32 @@ function renderPreview() {
   if (section.hidden) return;
 
   const { context: target, urls, duplicates, rejected, action, scope, speed } = preview;
-  $("preview-summary").textContent = `${urls.length} 条有效网址 · ${operation(target.platform, action, scope)} · ${speedNames[speed || "standard"]}档`;
-  $("preview-property").textContent = `站点 ${target.property}`;
+  $("preview-summary").textContent = isZh
+    ? `${urls.length} 条有效网址 · ${operation(target.platform, action, scope)} · ${speedDisplay(speed)}`
+    : `${urls.length} valid URL${urls.length === 1 ? "" : "s"} · ${operation(target.platform, action, scope)} · ${speedDisplay(speed)}`;
+  $("preview-property").textContent = t(`站点 ${target.property}`, `Property ${target.property}`);
   $("preview-duplicates").hidden = !duplicates;
-  $("preview-duplicates").textContent = `已略过 ${duplicates} 条重复网址。`;
+  $("preview-duplicates").textContent = isZh
+    ? `已略过 ${duplicates} 条重复网址。`
+    : `Skipped ${duplicates} duplicate URL${duplicates === 1 ? "" : "s"}.`;
   $("preview-auto-export").hidden = !(preview.autoExport ?? $("auto-export").checked);
+  $("preview-keep-awake").hidden = !(preview.keepAwake ?? $("keep-awake").checked);
   $("preview-problems").hidden = !rejected.length;
-  $("preview-problems").textContent = `有 ${rejected.length} 行需要修改。${rejected.length > 20 ? "下方列出前 20 行。" : ""}`;
-  fillList($("preview-rejected"), rejected.slice(0, 20).map(({ line, value, reason }) => `第 ${line} 行 · ${reason}${value ? ` · ${value}` : ""}`));
+  $("preview-problems").textContent = isZh
+    ? `有 ${rejected.length} 行需要修改。${rejected.length > 20 ? "下方列出前 20 行。" : ""}`
+    : `${rejected.length} line${rejected.length === 1 ? "" : "s"} need attention.${rejected.length > 20 ? " Showing first 20 below." : ""}`;
+  fillList(
+    $("preview-rejected"),
+    rejected.slice(0, 20).map(({ line, value, reason }) =>
+      t(`第 ${line} 行 · ${reason}${value ? ` · ${value}` : ""}`, `Line ${line} · ${reason}${value ? ` · ${value}` : ""}`)),
+  );
   $("skip-invalid").hidden = !urls.length || !rejected.length;
   $("skip-invalid").disabled = busy;
   $("start").hidden = !canStart();
   $("start").disabled = busy || !canStart();
-  $("start").textContent = `确认${action === "inspect" ? "检查" : "提交"}这 ${urls.length} 条网址`;
+  $("start").textContent = isZh
+    ? `确认${action === "inspect" ? "检查" : "提交"}这 ${urls.length} 条网址`
+    : `Confirm & ${action === "inspect" ? "inspect" : "submit"} ${urls.length} URL${urls.length === 1 ? "" : "s"}`;
   $("edit-preview").disabled = busy;
 }
 
@@ -168,7 +203,9 @@ function renderResults() {
   const matched = results.filter(result =>
     (!status || result.status === status) && (!query || `${result.url} ${result.message ?? ""}`.toLowerCase().includes(query)));
   $("result-filters").hidden = !results.length;
-  $("result-match-count").textContent = `匹配 ${matched.length} / ${results.length} 条${matched.length > 100 ? "，显示最近 100 条" : ""}`;
+  $("result-match-count").textContent = isZh
+    ? `匹配 ${matched.length} / ${results.length} 条${matched.length > 100 ? "，显示最近 100 条" : ""}`
+    : `Matched ${matched.length} / ${results.length}${matched.length > 100 ? " (showing latest 100)" : ""}`;
   fillList($("job-results"), matched.slice(-100).reverse().map(result =>
     `${resultStatuses[result.status]} · ${result.url}${result.message ? ` · ${result.message}` : ""}`));
 }
@@ -178,26 +215,33 @@ function renderJob() {
   section.hidden = !job || (hasEnded(job.status) && !job.inFlight && editingNewBatch);
   if (section.hidden) return;
 
-  const { status, context: target, urls, results, nextIndex, note, scope, action, speed, inFlight } = job;
-  $("job-status").textContent = status === "running" && action === "inspect" ? "检查中" : jobStatuses[status];
+  const { status, context: target, urls, results, nextIndex, note, scope, action, speed, inFlight, keepAwake } = job;
+  $("job-status").textContent = status === "running" && action === "inspect" ? jobStatusLabels.inspecting : jobStatusLabels[status];
   $("job-status").dataset.status = status;
-  $("job-property").textContent = `${platforms[target.platform].name} · ${target.property} · ${operation(target.platform, action, scope)} · ${speedNames[speed || "standard"]}档`;
+  $("job-property").textContent = `${platformLabels[target.platform].name} · ${target.property} · ${operation(target.platform, action, scope)} · ${speedDisplay(speed)}`;
   $("job-progress").max = urls.length;
   $("job-progress").value = nextIndex;
-  $("job-count").textContent = `${nextIndex} / ${urls.length} 条已处理`;
+  $("job-count").textContent = isZh
+    ? `${nextIndex} / ${urls.length} 条已处理`
+    : `${nextIndex} / ${urls.length} processed`;
   const counts = { submitted: 0, inspected: 0, duplicate: 0, rejected: 0, uncertain: 0 };
   for (const result of results) {
     if (Object.hasOwn(counts, result.status)) counts[result.status] += 1;
   }
   const totals = [];
-  if (action !== "inspect" || counts.submitted) totals.push(`已提交 ${counts.submitted}`);
-  if (action === "inspect" || counts.inspected) totals.push(`已检查 ${counts.inspected}`);
-  totals.push(`拒绝 ${counts.rejected}`, `待确认 ${counts.uncertain}`);
-  if (counts.duplicate) totals.push(`重复跳过 ${counts.duplicate}`);
+  if (action !== "inspect" || counts.submitted) totals.push(t(`已提交 ${counts.submitted}`, `Submitted ${counts.submitted}`));
+  if (action === "inspect" || counts.inspected) totals.push(t(`已检查 ${counts.inspected}`, `Inspected ${counts.inspected}`));
+  totals.push(t(`拒绝 ${counts.rejected}`, `Rejected ${counts.rejected}`), t(`待确认 ${counts.uncertain}`, `Uncertain ${counts.uncertain}`));
+  if (counts.duplicate) totals.push(t(`重复跳过 ${counts.duplicate}`, `Duplicate ${counts.duplicate}`));
   $("job-results-count").textContent = totals.join(" · ");
   const canResume = status === "paused" || status === "blocked";
   const sameSite = matchesJobSite();
-  const siteHint = canResume && !sameSite ? "请打开当前批次对应的站长后台页面后继续。" : "";
+  const siteHint = canResume && !sameSite
+    ? t("请打开当前批次对应的站长后台页面后继续。", "Open the matching webmaster console page for this batch to resume.")
+    : "";
+  $("job-keep-awake-wrap").hidden = hasEnded(status);
+  $("job-keep-awake").checked = !!keepAwake;
+  $("job-keep-awake").disabled = busy;
   $("job-note").textContent = [note, siteHint].filter(Boolean).join(" ");
   $("job-note").hidden = !$("job-note").textContent;
   renderResults();
@@ -229,7 +273,7 @@ function render() {
   $("compose").hidden = !!preview || !context || (!!job && (!hasEnded(job.status) || job.inFlight || !editingNewBatch));
   $("refresh").hidden = activePlatform === "indexnow";
   $("refresh").disabled = busy;
-  for (const id of ["urls", "clear-urls", "speed", "import-button", "auto-export"]) $(id).disabled = busy;
+  for (const id of ["urls", "clear-urls", "speed", "import-button", "auto-export", "keep-awake"]) $(id).disabled = busy;
   renderInputs();
   renderPreview();
   renderJob();
@@ -260,33 +304,39 @@ async function refreshContext() {
   invalidatePreview();
   context = null;
   $("site-platform").dataset.ready = "false";
-  $("site-platform").textContent = "正在检测当前页面";
+  $("site-platform").textContent = t("正在检测当前页面", "Checking current page");
   $("site-property").textContent = "";
   if (preferredPlatform === "indexnow") {
     context = { platform: "indexnow" };
     $("site-platform").textContent = "IndexNow";
     $("site-platform").dataset.ready = "true";
-    $("site-property").textContent = "每批使用同一个站点和对应的密钥。";
+    $("site-property").textContent = t("每批使用同一个站点和对应的密钥。", "Each batch targets one host and its verification key.");
     return;
   }
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     tabId = tab?.id;
-    if (tabId === undefined) throw new Error("当前窗口没有活动标签页。");
+    if (tabId === undefined) throw new Error(t("当前窗口没有活动标签页。", "No active tab in the current window."));
     ({ context } = await request("context", { tabId, platform: preferredPlatform }));
-    $("site-platform").textContent = platforms[context.platform].name;
+    $("site-platform").textContent = platformLabels[context.platform].name;
     $("site-platform").dataset.ready = "true";
     $("site-property").textContent = context.property;
   } catch (error) {
-    $("site-platform").textContent = "当前页面未绑定";
+    $("site-platform").textContent = t("当前页面未绑定", "Page not connected");
     $("site-property").textContent = error.message;
-    if (/语言/u.test(error.message)) setNotice(error.message);
+    if (/(?:语言|language)/iu.test(error.message)) setNotice(error.message);
   }
 }
 
 function formPayload() {
   const { platform } = context;
-  const fields = { platform, text: $("urls").value, speed: $("speed").value, autoExport: $("auto-export").checked };
+  const fields = {
+    platform,
+    text: $("urls").value,
+    speed: $("speed").value,
+    autoExport: $("auto-export").checked,
+    keepAwake: $("keep-awake").checked,
+  };
   if (platform === "indexnow") {
     return { ...fields, key: $("indexnow-key").value.trim(), keyLocation: $("key-location").value.trim() };
   }
@@ -316,7 +366,7 @@ function urlsFromCsv(source) {
   let row = [];
   while (field.lastIndex < csv.length) {
     const match = field.exec(csv);
-    if (!match) throw new Error("CSV 格式无效。请检查带引号的字段或使用 TXT 文件。");
+    if (!match) throw new Error(t("CSV 格式无效。请检查带引号的字段或使用 TXT 文件。", "Invalid CSV format. Check quoted fields or import a TXT file."));
     const [, value, separator] = match;
     row.push(value.startsWith('"') ? value.slice(1, -1).replaceAll('""', '"') : value);
     if (separator !== ",") {
@@ -328,7 +378,7 @@ function urlsFromCsv(source) {
   const header = rows[0]?.findIndex(value => /^(url|网址|链接)$/iu.test(value.trim())) ?? -1;
   const data = header < 0 ? rows : rows.slice(1);
   const urls = data.map(values => values[Math.max(header, 0)]?.trim() || "");
-  if (urls.some(url => /[\r\n]/u.test(url))) throw new Error("CSV 的网址字段需要每行只包含一个网址。");
+  if (urls.some(url => /[\r\n]/u.test(url))) throw new Error(t("CSV 的网址字段需要每行只包含一个网址。", "CSV URL cells must contain only one URL per row."));
   return urls.join("\n");
 }
 
@@ -344,7 +394,7 @@ for (const button of serviceButtons) {
   }));
 }
 for (const [id, event] of [["urls", "input"], ["action", "change"], ["scope", "change"], ["speed", "change"],
-  ["auto-export", "change"], ["indexnow-key", "input"], ["key-location", "input"]]) {
+  ["auto-export", "change"], ["keep-awake", "change"], ["indexnow-key", "input"], ["key-location", "input"]]) {
   $(id).addEventListener(event, () => {
     invalidatePreview();
     saveDraftInBackground();
@@ -404,6 +454,10 @@ $("start").addEventListener("click", () => act(async () => {
   preview = null;
   $("urls").value = "";
 }));
+$("job-keep-awake").addEventListener("change", event => {
+  const keepAwake = event.target.checked;
+  act(() => request("keepAwake", { tabId: job.tabId, keepAwake }));
+});
 $("pause").addEventListener("click", () => act(() => request("pause", { tabId: job.tabId })));
 $("resume").addEventListener("click", () => act(() => request("resume", { tabId: job.context.platform === "indexnow" ? job.tabId : tabId })));
 $("focus-tab").addEventListener("click", () => act(() => request("focus", { tabId: job.tabId })));
@@ -455,6 +509,7 @@ act(async () => {
     $("scope").value = draft.scope || "exact";
     $("speed").value = draft.speed || "standard";
     $("auto-export").checked = !!draft.autoExport;
+    $("keep-awake").checked = !!draft.keepAwake;
     $("indexnow-key").value = draft.key || "";
     $("key-location").value = draft.keyLocation || "";
   } else if (job?.context.platform === "indexnow") preferredPlatform = "indexnow";
@@ -466,7 +521,7 @@ act(async () => {
         target.page === draft.previewContext.page) {
       preview = result.preview;
     } else {
-      setNotice("当前站点与草稿预览时不同，请核对后重新预览。");
+      setNotice(t("当前站点与草稿预览时不同，请核对后重新预览。", "Current property differs from the saved draft preview. Review and re-preview."));
     }
   }
 });

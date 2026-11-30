@@ -1,10 +1,6 @@
-export const resultStatuses = {
-  submitted: "已提交",
-  inspected: "已检查",
-  duplicate: "重复跳过",
-  rejected: "平台拒绝",
-  uncertain: "待确认",
-};
+import { resultStatusLabels, t } from "./i18n.js";
+
+export const resultStatuses = resultStatusLabels;
 
 function csvCell(value) {
   const text = String(value ?? "");
@@ -13,10 +9,13 @@ function csvCell(value) {
 }
 
 export function reportCsv(job) {
-  const rows = [["URL", "状态", "详情"], ...job.results.map(({ url, status, message }) => [url, resultStatuses[status], message])];
+  const rows = [
+    ["URL", t("状态", "Status"), t("详情", "Details")],
+    ...job.results.map(({ url, status, message }) => [url, resultStatuses[status], message]),
+  ];
   return `\uFEFF${rows.map(row => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
 
 export function reportFilename(job) {
-  return `网址提交-${job.context.platform}-${new Date().toISOString().slice(0, 10)}.csv`;
+  return `${t("网址提交", "url-submit")}-${job.context.platform}-${new Date().toISOString().slice(0, 10)}.csv`;
 }
