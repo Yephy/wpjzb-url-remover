@@ -46,7 +46,7 @@ export const staticTexts = {
   'speed-standard': t('标准', 'Standard'),
   'speed-fast': t('快速', 'Fast'),
   'auto-export-label': t('批次完成时自动下载 CSV', 'Auto-download CSV when finished'),
-  'keep-awake-label': t('提交时禁止电脑休眠和黑屏', 'Prevent sleep & screen off while running'),
+  'keep-awake-label': t('提交时禁止电脑休眠和黑屏', 'Prevent sleep & screen off'),
   'prepare': t('预览批次', 'Preview batch'),
   'preview-title': t('提交前核对', 'Review before starting'),
   'preview-auto-export': t('批次完成时自动下载 CSV。', 'Auto-download CSV when finished.'),

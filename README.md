@@ -4,15 +4,15 @@
 
 [简体中文](#简体中文) | [English](#english)
 
-### 界面预览 / Screenshots
-
-| Google 批量移除（浅色） | 批量进度与结果导出（浅色） | IndexNow 推送（深色模式） |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/google-removals-light.png" width="260" alt="Google Search Console 批量移除界面"> | <img src="docs/screenshots/batch-results-light.png" width="260" alt="批量提交结果与 CSV 导出界面"> | <img src="docs/screenshots/indexnow-dark.png" width="260" alt="IndexNow 深色模式界面"> |
-
 ---
 
 ## 简体中文
+
+### 界面预览
+
+| Google 批量移除（浅色） | 批量进度与结果导出（浅色） | IndexNow 推送（深色模式） |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/zh/google-removals-light.png" width="260" alt="Google Search Console 批量移除界面（简体中文）"> | <img src="docs/screenshots/zh/batch-results-light.png" width="260" alt="批量提交结果与 CSV 导出界面（简体中文）"> | <img src="docs/screenshots/zh/indexnow-dark.png" width="260" alt="IndexNow 深色模式界面（简体中文）"> |
 
 ### 为什么开发这个扩展？
 
@@ -104,6 +104,12 @@
 ---
 
 ## English
+
+### Screenshots
+
+| Google Bulk Removals (Light) | Batch Progress & CSV Export (Light) | IndexNow Push (Dark Mode) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/en/google-removals-light.png" width="260" alt="Google Search Console bulk removals popup (English)"> | <img src="docs/screenshots/en/batch-results-light.png" width="260" alt="Batch progress and CSV export view (English)"> | <img src="docs/screenshots/en/indexnow-dark.png" width="260" alt="IndexNow dark mode popup (English)"> |
 
 ### Overview
 
