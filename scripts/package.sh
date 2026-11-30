@@ -5,6 +5,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
 VERSION="$(python3 -c "import json; print(json.load(open('$ROOT_DIR/manifest.json'))['version'])")"
 
+# Note: dist/ holds both WPJZB-URL-Remover-v<version>.zip and -cws.zip for the current release,
+# while dist/archive/ keeps only standard WPJZB-URL-Remover-v*.zip (never *-cws.zip).
 UNPACKED_ZIP="$DIST_DIR/WPJZB-URL-Remover-v${VERSION}.zip"
 CWS_ZIP="$DIST_DIR/WPJZB-URL-Remover-v${VERSION}-cws.zip"
 
