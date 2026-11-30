@@ -92,6 +92,10 @@
 
 ### 版本更新日志
 
+#### v0.4.1（2026-11-30）
+- **补充项目跳转链接地址**：将顶部版本号徽章左移，并在其右侧新增直达 GitHub 项目主页的链接按钮。
+- **补充版权信息、帮助反馈和开源说明信息**：在界面底部新增版权声明（`© 2026 WPJZB.COM`，点击链接至 `https://www.wpjzb.com/`）、帮助反馈按钮（跳转至 GitHub Issues）及可展开的 MIT 开源说明与协议链接面板。
+
 #### v0.4.0（2026-11-30）
 - **新增系统语言自动识别与双语工具界面**：启动弹窗与后台提示自动检测系统/浏览器语言——简体中文（`zh` / `zh-CN` / `zh-SG` / `zh-Hans`）用户默认显示简体中文界面，其余非简中用户（包含英文、繁体中文等）默认显示英文界面，覆盖弹窗 UI、校验提示、后台徽标、平台脚本反馈及 CSV 导出报告。
 - **新增可选「禁止电脑休眠和黑屏」功能**：在新建批次与运行中面板新增防休眠开关（基于 `chrome.power.requestKeepAwake("display")`），在批量提交期间阻止电脑休眠或关闭屏幕；支持草稿持久化与任务中实时切换，并在暂停、等待处理、停止、完成、丢弃或浏览器重启恢复时自动释放。
@@ -162,6 +166,10 @@ Outputs into `dist/`:
 - `WPJZB-URL-Remover-v<version>-cws.zip` — flat-root archive (`manifest.json` at root) for extension store uploads.
 
 ### Changelog
+
+#### v0.4.1 (2026-11-30)
+- **GitHub Repository Link in Header**: Shifted the version badge left and added a direct GitHub repository link pill beside it.
+- **Footer Copyright, Feedback & Open-Source Info**: Added a footer bar showing copyright (`© 2026 WPJZB.COM`, linking to `https://www.wpjzb.com/`), a Feedback button linking to GitHub Issues, and an expandable Open Source info panel with MIT License and local-privacy details.
 
 #### v0.4.0 (2026-11-30)
 - **Automatic System Language Detection (Simplified Chinese / English)**: Automatically detects the user's browser/system locale—Simplified Chinese users (`zh`, `zh-CN`, `zh-SG`, `zh-Hans`) see the Simplified Chinese interface by default, while all non-Simplified Chinese users see the English interface across the popup UI, validation messages, status badges, platform feedback, and CSV exports.

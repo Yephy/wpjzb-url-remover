@@ -800,6 +800,19 @@ progress::-webkit-progress-value {
   white-space: nowrap;
 }
 
+.footer-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 140ms ease;
+}
+
+.footer-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .footer-actions {
   display: flex;
   align-items: center;
