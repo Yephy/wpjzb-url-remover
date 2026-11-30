@@ -201,7 +201,18 @@ h2 {
   font-weight: 500;
 }
 
-.version-pill {
+.masthead-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.version-pill,
+.github-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -209,7 +220,28 @@ h2 {
   background: var(--surface);
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.version-pill {
   font-variant-numeric: tabular-nums;
+}
+
+.github-pill {
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.github-pill:hover {
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 40%, var(--border));
+  background: var(--accent-soft);
+}
+
+.github-icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
 }
 
 .services {

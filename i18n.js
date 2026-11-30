@@ -21,6 +21,7 @@ export function t(zh, en) {
 
 export const staticTexts = {
   'nav-services-label': t('服务', 'Services'),
+  'github-link-label': t('打开 GitHub 仓库主页', 'Open GitHub repository'),
   'site-section-label': t('当前站点', 'Current site'),
   'site-checking': t('正在检测当前页面', 'Checking current page'),
   'refresh-label': t('重新检测', 'Re-check'),
