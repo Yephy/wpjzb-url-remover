@@ -71,6 +71,16 @@ export const staticTexts = {
   'discard-confirm-text': t('丢弃会删除本地批次和结果。已提交到站长后台的请求仍然有效。', 'Discarding deletes the local batch and results. Requests already submitted to the webmaster console remain active.'),
   'cancel-discard': t('取消', 'Cancel'),
   'confirm-discard': t('确认丢弃', 'Confirm discard'),
+  'footer-feedback': t('帮助反馈', 'Feedback'),
+  'footer-open-source': t('开源信息', 'Open Source'),
+  'open-source-title': t('开源与协议信息', 'Open-Source Info'),
+  'close-open-source': t('收起', 'Close'),
+  'open-source-body': t(
+    'WPJZB URL Remover 基于 MIT 协议完全开源，永久免费、无每日条数限制。所有网址列表、草稿、密钥与任务记录均仅保存在本地浏览器中。',
+    'WPJZB URL Remover is 100% open-source under the MIT License with no daily limits. All URL lists, drafts, keys, and batch histories stay strictly in local browser storage.',
+  ),
+  'open-source-repo': t('项目主页', 'GitHub Repo'),
+  'open-source-license': t('MIT 协议', 'MIT License'),
 };
 
 export const staticPlaceholders = {

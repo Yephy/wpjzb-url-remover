@@ -485,6 +485,17 @@ $("new").addEventListener("click", () => {
   $("urls").focus();
 });
 $("export").addEventListener("click", exportResults);
+$("open-source-btn").addEventListener("click", () => {
+  const panel = $("open-source-panel");
+  const open = panel.hidden;
+  panel.hidden = !open;
+  $("open-source-btn").setAttribute("aria-expanded", String(open));
+});
+$("close-open-source").addEventListener("click", () => {
+  $("open-source-panel").hidden = true;
+  $("open-source-btn").setAttribute("aria-expanded", "false");
+  $("open-source-btn").focus();
+});
 for (const [status, label] of Object.entries(resultStatuses)) $("result-status").add(new Option(label, status));
 $("result-status").addEventListener("change", renderResults);
 $("result-search").addEventListener("input", renderResults);
