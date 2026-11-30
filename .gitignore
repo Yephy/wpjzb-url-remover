@@ -1,0 +1,16 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+
+# Keys, packages & build output
+*.pem
+*.crx
+*.zip
+dist/
+node_modules/
+.env
+*.log
+
+# Local store-draft / reference exclusions
+CHROMEWEBSTORE.md
+bulk-url-remover*
